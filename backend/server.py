@@ -1312,11 +1312,16 @@ class Handler(BaseHTTPRequestHandler):
         color = body.get("accentColor")
         if color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color)):
             raise ApiError(400, "accentColor must be a hex color like #7f56d9.")
+        ids = body.get("projectIds")
+        if ids is not None:
+            if not (isinstance(ids, list) and all(isinstance(i, str) for i in ids)):
+                raise ApiError(400, "projectIds must be a list of route ids.")
+            body["projectIds"] = list(dict.fromkeys(ids))[:500]  # de-duplicated, capped
         tabs = body.get("hiddenTabs")
         if tabs is not None and not (isinstance(tabs, list) and set(tabs) <= {"reel", "friends"}):
             raise ApiError(400, "hiddenTabs may only list reel and friends.")
         for field in ["name", "age", "hometown", "climbingStartDate", "favoriteHoldType", "climbingShoe",
-                      "selfReportedHighestGrade", "profilePicture", "privacy", "accentColor", "hiddenTabs"]:
+                      "selfReportedHighestGrade", "profilePicture", "privacy", "accentColor", "hiddenTabs", "projectIds"]:
             if field in body:
                 user[field] = _clean_text(body[field], 60) if field == "climbingShoe" else body[field]
         save_db()

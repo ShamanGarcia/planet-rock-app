@@ -18,9 +18,11 @@ export function closeGradePopover() {
   popover = popoverAnchor = popoverCleanup = null;
 }
 
-// onPick gets a grade index (null clears, only when allowUngraded). `current` marks
-// the active option: a number, null for "Ungraded", or undefined for none.
-export function openGradePopover(anchor, { title, discipline, current, allowUngraded = false, onPick }) {
+// Stays open while the user taps options (so "5.12" then "+" works); it closes on an outside tap,
+// Escape, scroll, or the anchor again. onPreview(value) fires on every change; onPick(value) once on
+// close, if the value changed. Values are grade indexes (null = Ungraded, only when allowUngraded).
+// `current` marks the active option: a number, null for "Ungraded", or undefined for none.
+export function openGradePopover(anchor, { title, discipline, current, allowUngraded = false, onPreview, onPick }) {
   closeGradePopover();
   const rope = discipline === "rope";
   const pop = document.createElement("div");
@@ -53,14 +55,28 @@ export function openGradePopover(anchor, { title, discipline, current, allowUngr
     document.removeEventListener("pointerdown", onDown, true);
     document.removeEventListener("keydown", onKey);
     window.removeEventListener("scroll", onScroll, true);
+    if (selected !== current) onPick?.(selected);
   };
 
-  const pick = (value) => { closeGradePopover(); onPick(value); };
+  let selected = current;
+  let ropePicker = null;
+  const paint = () => pop.querySelectorAll(".grade-option").forEach((o) => {
+    o.classList.toggle("active", selected !== undefined && (o.dataset.value === "" ? null : Number(o.dataset.value)) === selected);
+  });
   pop.addEventListener("click", (e) => {
     const opt = e.target.closest(".grade-option");
-    if (opt) pick(opt.dataset.value === "" ? null : Number(opt.dataset.value));
+    if (!opt) return;
+    selected = opt.dataset.value === "" ? null : Number(opt.dataset.value);
+    ropePicker?.set(selected);
+    paint();
+    onPreview?.(selected);
   });
   if (rope) {
-    wireRopeGradePicker(pop.querySelector("[data-rope-grade]"), current ?? null, (v) => { if (v !== null) pick(v); }, { deselect: false });
+    ropePicker = wireRopeGradePicker(pop.querySelector("[data-rope-grade]"), current ?? null, (v) => {
+      if (v === null) return;
+      selected = v;
+      paint();
+      onPreview?.(v);
+    }, { deselect: false });
   }
 }

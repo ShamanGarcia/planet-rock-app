@@ -1090,3 +1090,41 @@ button.grade-badge{ border:none; }
 .pending-popup{ position:relative; max-width:400px; max-height:80vh; }
 .pending-list{ display:flex; flex-direction:column; gap:6px; overflow-y:auto; }
 .pd-actions{ display:flex; gap:6px; flex-shrink:0; }
+
+/* Project star: a round icon that grows into a PROJECT pill and turns yellow when on. */
+.project-btn{
+  width:34px; padding:0; overflow:hidden; gap:0; background:#efece5; color:var(--pr-text-soft);
+  transition:width .3s var(--ease-out), border-radius .3s var(--ease-out), background-color .3s ease, color .3s ease, gap .3s ease;
+}
+.project-btn .pb-text{ max-width:0; opacity:0; overflow:hidden; white-space:nowrap; font-size:12px; font-weight:800; letter-spacing:.4px; transition:max-width .3s var(--ease-out), opacity .2s ease; }
+.project-btn svg{ flex-shrink:0; }
+.project-btn.on{ width:108px; border-radius:12px; gap:6px; background:#FFD500; color:#1b1d21; }
+.project-btn.on .pb-text{ max-width:70px; opacity:1; }
+/* Glimmering yellow ring for projects: drawer, map preview, map marker, log row. */
+@keyframes glimmer{
+  0%, 100%{ box-shadow:0 0 0 2px rgba(255,213,0,.95), 0 0 6px 1px rgba(255,213,0,.45); }
+  50%{ box-shadow:0 0 0 3px #fff3a0, 0 0 16px 4px rgba(255,213,0,.9); }
+}
+@keyframes glimmer-inset{
+  0%, 100%{ box-shadow:inset 0 0 0 2px rgba(255,213,0,.95), inset 0 0 6px 1px rgba(255,213,0,.4); }
+  50%{ box-shadow:inset 0 0 0 3px #fff3a0, inset 0 0 12px 3px rgba(255,213,0,.8); }
+}
+@keyframes glimmer-ring{ 0%, 100%{ opacity:.55; transform:scale(1); } 50%{ opacity:1; transform:scale(1.08); } }
+.drawer.project, .route-preview.project{ animation:glimmer 2s ease-in-out infinite; }
+.log-card.project{ animation:glimmer-inset 2s ease-in-out infinite; }
+.route-marker.project::after{
+  content:""; position:absolute; inset:-7px; border-radius:inherit; border:2.5px solid #FFD500;
+  box-shadow:0 0 8px 2px rgba(255,213,0,.75); pointer-events:none; animation:glimmer-ring 1.8s ease-in-out infinite;
+}
+
+/* Route preview card above a map marker (components/routePreview.js). */
+.route-preview{
+  position:absolute; z-index:15; display:flex; gap:8px; padding:8px; background:#fff; border-radius:16px;
+  box-shadow:var(--pr-shadow-lg); user-select:none; touch-action:pan-y; cursor:grab;
+}
+.route-preview .preview-badge{ flex:none; width:108px; margin:0; cursor:pointer; }
+.route-preview .preview-send{ flex:none; width:108px; font-size:17px; font-weight:800; }
+.route-preview .preview-close{
+  position:absolute; top:-12px; right:-12px; width:28px; height:28px; border:none; border-radius:50%;
+  background:var(--pr-text-soft); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:var(--pr-shadow);
+}

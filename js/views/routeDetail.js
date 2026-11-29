@@ -1,6 +1,6 @@
 import {
   getRouteDetail, addTagToRoute, getAllTags, submitGradeEstimate,
-  getAcceptedFriends, updateRoute, deleteRoute, getCurrentUser,
+  getAcceptedFriends, updateRoute, deleteRoute, getCurrentUser, isProject, setProject,
 } from "../data/api.js";
 import {
   formatGrade, formatEstimate, MAX_GRADE, ROPE_BASE_GRADES, CLIMB_TYPES, CLIMB_TYPE_LABELS, disciplineOf, gradeScaleLabel,
@@ -31,10 +31,12 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
 
   // Grades picked here are held until the drawer closes, so the page isn't refreshed under the user's thumb.
   let pending = {}; // { official?: grade|null, estimate?: grade }
+  let projectDirty = false; // project toggled: the map hears about it when the drawer closes
   async function flushGrades() {
     const p = pending;
     pending = {};
-    if (!Object.keys(p).length) return;
+    if (!Object.keys(p).length && !projectDirty) return;
+    projectDirty = false;
     try {
       if ("official" in p) await updateRoute(routeId, { officialGrade: p.official });
       if ("estimate" in p) await submitGradeEstimate(routeId, p.estimate);
@@ -93,11 +95,12 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
     const climbersSent = await getClimbersWhoSent(senders);
 
     backdrop.innerHTML = `
-      <div class="drawer" role="dialog" aria-modal="true" aria-label="Route details for ${escapeHtml(label)}">
+      <div class="drawer ${isProject(routeId) ? "project" : ""}" role="dialog" aria-modal="true" aria-label="Route details for ${escapeHtml(label)}">
         <div class="drawer-handle"></div>
         <div class="drawer-header">
           <div class="route-title-row" style="width:100%; justify-content:flex-end; gap:8px;">
             ${!route.active ? '<span class="badge-soft">Retired</span>' : ""}
+            <button type="button" class="icon-btn project-btn ${isProject(routeId) ? "on" : ""}" id="rd-project" aria-pressed="${isProject(routeId)}" aria-label="Project" title="Mark as a project"><span class="pb-text">PROJECT</span><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg></button>
             <button class="icon-btn" style="background:#efece5;color:#1b1d21" id="rd-adjust" aria-label="Adjust color and hold type" title="Adjust color and hold type"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
             <button class="icon-btn" style="background:#efece5;color:#1b1d21" id="rd-close" aria-label="Close">X</button>
           </div>
@@ -185,6 +188,17 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
     backdrop.querySelector("#rd-view-gallery")?.addEventListener("click", () => openFullGallery(routeId, label));
     backdrop.querySelector("#rd-add-media").addEventListener("click", () => openAddMediaForm(routeId, label, { onAdded: () => { if (backdrop.isConnected) render(); } })); // runs when the background upload lands
     backdrop.querySelector("#rd-remove-media")?.addEventListener("click", () => openRemoveMedia(routeId, label, { onChanged: () => { if (backdrop.isConnected) render(); } }));
+    const projectBtn = backdrop.querySelector("#rd-project");
+    projectBtn.addEventListener("click", async () => {
+      const on = !projectBtn.classList.contains("on");
+      const show = (v) => {
+        projectBtn.classList.toggle("on", v);
+        projectBtn.setAttribute("aria-pressed", String(v));
+        backdrop.querySelector(".drawer").classList.toggle("project", v);
+      };
+      show(on);
+      try { await setProject(routeId, on); projectDirty = true; } catch (err) { show(!on); showToast(err.message); }
+    });
     backdrop.querySelector("#rd-adjust").addEventListener("click", () => openAdjustPopup(route, rope));
     backdrop.querySelector("#rd-community-badge").addEventListener("click", () => openGradeDistributionPopup(hasEstimates, gradeDistribution, discipline));
 
@@ -199,11 +213,11 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
     const official = backdrop.querySelector("#rd-official-grade"), estimate = backdrop.querySelector("#rd-estimate-grade");
     wireGradeButton("#rd-official-grade", () => ({
       title: "Official grade", current: route.officialGrade ?? null, allowUngraded: true,
-      onPick: (grade) => { pending.official = route.officialGrade = grade; official.textContent = formatGrade(grade, discipline); },
+      onPreview: (grade) => { pending.official = route.officialGrade = grade; official.textContent = formatGrade(grade, discipline); },
     }));
     wireGradeButton("#rd-estimate-grade", () => ({
       title: "Your estimate", current: pending.estimate ?? myEstimate ?? undefined,
-      onPick: (grade) => { pending.estimate = grade; estimate.textContent = formatGrade(grade, discipline); },
+      onPreview: (grade) => { pending.estimate = grade; estimate.textContent = formatGrade(grade, discipline); },
     }));
 
     backdrop.querySelector("#rd-delete-route").addEventListener("click", () => {

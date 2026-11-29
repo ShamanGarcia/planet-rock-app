@@ -217,6 +217,13 @@ export async function updateUser(id, patch) {
   return user;
 }
 
+// A user's projects: routes they're working on, kept on their profile (private to them).
+export const isProject = (routeId) => (session?.user?.projectIds || []).includes(routeId);
+export function setProject(routeId, on) {
+  const ids = (session?.user?.projectIds || []).filter((id) => id !== routeId);
+  return updateUser(session.user.id, { projectIds: on ? [...ids, routeId] : ids });
+}
+
 const adminQuery = (adminPassword) => (adminPassword ? `?adminPassword=${encodeURIComponent(adminPassword)}` : "");
 
 export function getLogEntries(userId, adminPassword) {

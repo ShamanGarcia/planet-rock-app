@@ -1,4 +1,4 @@
-import { getLogEntries, computeUserStats, deleteLogEntry, getCurrentUser } from "../data/api.js";
+import { getLogEntries, computeUserStats, deleteLogEntry, getCurrentUser, isProject } from "../data/api.js";
 import {
   formatGrade, formatEstimate, HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, HOLD_TYPES, DISCIPLINE_LABELS,
   maxGradeFor, sectionsFor, areasFor, disciplineOf, gradeScaleLabel,
@@ -199,7 +199,7 @@ export function renderClimbingLog(container, userId, { title = "Climbing Log", c
             return `
             <div class="swipe-row" data-entry-id="${e.id}">
               ${isOwn ? `<button class="swipe-delete-btn" aria-label="Delete this send">Delete</button>` : ""}
-              <div class="log-card list-row" role="button" tabindex="0" data-route-id="${e.routeId}" data-label="${escapeHtml(snapshotLabel(e))}">
+              <div class="log-card list-row ${isProject(e.routeId) ? "project" : ""}" role="button" tabindex="0" data-route-id="${e.routeId}" data-label="${escapeHtml(snapshotLabel(e))}">
                 <span class="lg-date">${formatDate(e.completedAt)}</span>
                 <span class="list-route-cell">
                   <span class="list-bubble rope" style="background:${HOLD_COLOR_HEX[d.holdColor]};color:${HOLD_COLOR_TEXT[d.holdColor]};" data-hold="${d.holdColor}" title="${escapeHtml(d.holdColor)}">${formatGrade(d.officialGrade, discipline)}</span>

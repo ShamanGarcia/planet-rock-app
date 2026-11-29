@@ -30,7 +30,7 @@ function resetInfo(iso) {
 }
 
 // Left to right along the wall, the way a climber walks it.
-function sortRoutes(routes) {
+export function sortRoutes(routes) {
   return [...routes].sort((a, b) => a.mapX - b.mapX || a.mapY - b.mapY);
 }
 

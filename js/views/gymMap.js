@@ -1,4 +1,4 @@
-import { getRoutes, getAllTags, getCurrentUser, getLogEntries, updateRoute, getGyms } from "../data/api.js";
+import { getRoutes, getAllTags, getCurrentUser, getLogEntries, updateRoute, getGyms, isProject } from "../data/api.js";
 import {
   HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, HOLD_TYPES, ROPE_BASE_GRADES, CLIMB_TYPES, DISCIPLINES, DISCIPLINE_LABELS,
   aspectRatioFor, sectionsFor, sectionPolygons, maxGradeFor, disciplineOf, gradeScaleLabel, formatRopeGrade, routeLabel,
@@ -10,7 +10,9 @@ import { openNews, unreadCount, NEWS_ICON } from "../components/news.js";
 import { openRouteDetail } from "./routeDetail.js";
 import { openAddRouteForm } from "../components/addRoute.js";
 import { openResetWallModal } from "../components/resetWallModal.js";
-import { renderRouteList, isListBusy, closeListPopover } from "./gymList.js";
+import { renderRouteList, isListBusy, closeListPopover, sortRoutes } from "./gymList.js";
+import { createRoutePreview } from "../components/routePreview.js";
+import { openLogSendSheet } from "../components/logSendSheet.js";
 import { showToast } from "../components/toast.js";
 import { isAdminUnlocked } from "../adminAuth.js";
 import { escapeHtml, clamp, polygonCentroid, polygonBounds, dismissOverlay } from "../utils.js";
@@ -260,6 +262,17 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
   const hint = container.querySelector("#map-hint");
   const addBtn = container.querySelector("#add-route-btn");
   const zoomResetBtn = container.querySelector("#zoom-reset");
+  let routesNow = []; // the routes drawn as markers right now (filters applied)
+  let slideNext = 0;  // direction the preview card slides in from after a swipe that changed area
+  const preview = createRoutePreview(viewport, {
+    onOpen: () => openRouteDetail(selectedRouteId, { onChanged: () => renderCanvasContents(), onClose: () => renderCanvasContents() }),
+    onLogSend: () => {
+      const r = routesNow.find((x) => x.id === selectedRouteId);
+      if (r) openLogSendSheet(r.id, routeLabel(r), { onLogged: () => renderCanvasContents() });
+    },
+    onClose: () => closePreview(),
+    onStep: (dir) => stepPreview(dir),
+  });
   const resetBtn = container.querySelector("#reset-wall-btn");
   const moveBtn = container.querySelector("#move-route-btn");
   // Canvas size and the zoom state follow the discipline (see setDiscipline).
@@ -355,7 +368,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     canvas.style.width = `${CANVAS_W}px`;
     canvas.style.height = `${CANVAS_H}px`;
     listSection = null;
-    selectedRouteId = null;
+    closePreview();
     newlyAddedRouteId = null;
     syncSingleSection();
     container.querySelector("#heatmap-difficulty-btn").textContent = next === "rope" ? "5." : "V";
@@ -442,6 +455,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     if (mode === "list") {
       if (placementMode) exitPlacementMode();
       if (moveMode) exitMoveMode();
+      closePreview();
       listSection = zoomedSectionId; // list the area being viewed (null on the whole-gym map = the grid of areas)
     } else {
       closeListPopover();
@@ -600,6 +614,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     placeLabels();
     canvas.style.setProperty("--ur", `${-viewState.rot * 90}deg`); // undoes the map turn so markers and names stay upright
     canvas.style.setProperty("--ms", clamp(Math.sqrt(fitScale / viewState.scale), 0.35, 1).toFixed(3));
+    placePreview();
   }
 
   // Eases an explicit, discrete view change (zoom into a wall, back to the
@@ -609,6 +624,9 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     canvas.classList.add("animating");
     fn();
     canvas.addEventListener("transitionend", () => canvas.classList.remove("animating"), { once: true });
+    const end = performance.now() + 450; // the card follows its marker through the ease
+    const follow = () => { placePreview(); if (performance.now() < end) requestAnimationFrame(follow); };
+    requestAnimationFrame(follow);
     setTimeout(() => canvas.classList.remove("animating"), 400); // safety net
   }
 
@@ -666,16 +684,69 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     applyTransform(); // again, now that the marker size has its reference scale
   }
 
-  // Selects a marker and opens its route popup (shared by marker taps and Random Climb).
+  // Selects a marker and shows its preview card (shared by marker taps and Random Climb).
   function showRoute(el) {
     selectedRouteId = el.getAttribute("data-route-id");
     newlyAddedRouteId = null;
     canvas.querySelectorAll(".route-marker").forEach((m) => m.classList.remove("selected", "just-added"));
     el.classList.add("selected");
-    openRouteDetail(selectedRouteId, {
-      onClose: () => { selectedRouteId = null; renderCanvasContents(); },
-      onChanged: () => renderCanvasContents(),
-    });
+    refreshPreview();
+  }
+
+  function previewMarker() { return selectedRouteId && canvas.querySelector(`.route-marker[data-route-id="${selectedRouteId}"]`); }
+  function placePreview() { const m = previewMarker(); if (m) preview.place(m); }
+
+  // Redraws the card for the selected route (after a render, a swipe or the drawer closing); closes it if the route is gone.
+  function refreshPreview(slideFrom = 0) {
+    if (!selectedRouteId) return;
+    const r = routesNow.find((x) => x.id === selectedRouteId);
+    const marker = previewMarker();
+    if (!r || !marker) { closePreview(); return; }
+    preview.show({ id: r.id, label: gradeLabel(r), holdType: r.holdType, holdColor: r.holdColor }, { slideFrom: slideFrom || slideNext });
+    slideNext = 0;
+    preview.place(marker);
+  }
+
+  function closePreview() {
+    selectedRouteId = null;
+    preview.hide();
+    canvas.querySelectorAll(".route-marker.selected").forEach((m) => m.classList.remove("selected"));
+  }
+
+  // Swipe on the card: previous/next route in list order (areas as listed, routes by position), wrapping.
+  function stepPreview(dir) {
+    const bySection = new Map(sections().map((s) => [s.id, []]));
+    const loose = [];
+    for (const r of routesNow) (bySection.get(findWallSectionAt(r.mapX, r.mapY, discipline)) || loose).push(r);
+    const order = [...bySection.values()].flatMap(sortRoutes).concat(sortRoutes(loose));
+    const i = order.findIndex((r) => r.id === selectedRouteId);
+    if (i < 0 || order.length < 2) return;
+    const next = order[(i + dir + order.length) % order.length];
+    const sectionId = findWallSectionAt(next.mapX, next.mapY, discipline);
+    selectedRouteId = next.id;
+    if (sectionId && sectionId !== zoomedSectionId && !singleSection()) { slideNext = dir; enterZoomedSection(sectionId); return; }
+    canvas.querySelectorAll(".route-marker").forEach((m) => m.classList.toggle("selected", m.dataset.routeId === next.id));
+    refreshPreview(dir);
+    revealMarker();
+  }
+
+  // Pans the map if the selected marker has drifted off screen.
+  function revealMarker() {
+    const m = previewMarker();
+    if (!m) return;
+    const v = viewport.getBoundingClientRect(), r = m.getBoundingClientRect();
+    if (r.left >= v.left + 40 && r.right <= v.right - 40 && r.top >= v.top + 120 && r.bottom <= v.bottom - 40) return;
+    viewState.tx += v.left + v.width / 2 - (r.left + r.width / 2);
+    viewState.ty += v.top + v.height * 0.6 - (r.top + r.height / 2);
+    animateNextTransform(applyTransform);
+  }
+
+  // The grade as drawn on a marker: official, else the community estimate with a "?", else "?".
+  function gradeLabel(r) {
+    const rope = disciplineOf(r) === "rope";
+    return r.officialGrade !== null ? gradeScaleLabel(r.officialGrade, disciplineOf(r))
+      : r.communityGrade != null ? (rope ? `${formatRopeGrade(Math.round(r.communityGrade))}?` : `${r.communityGrade.toFixed(1)}?`)
+      : "?";
   }
 
   // Bubble color/label for a route: its hold color and grade normally, or a
@@ -683,9 +754,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
   function markerLook(r) {
     let bg = HOLD_COLOR_HEX[r.holdColor];
     const rope = disciplineOf(r) === "rope";
-    let label = r.officialGrade !== null ? gradeScaleLabel(r.officialGrade, disciplineOf(r))
-      : r.communityGrade != null ? (rope ? `${formatRopeGrade(Math.round(r.communityGrade))}?` : `${r.communityGrade.toFixed(1)}?`)
-      : "?";
+    let label = gradeLabel(r);
     let textStyle = "";
     let holdAttr = ` data-hold="${r.holdColor}"`;
     if (activeHeatmap === "completed") {
@@ -803,6 +872,8 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
       return discipline === "rope" || !!sectionId;
     });
 
+    routesNow = visibleRoutes;
+
     const markersHTML = visibleRoutes
       .map((r) => {
         const completed = completedRouteIds.has(r.id);
@@ -810,7 +881,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
         const { bg: markerBg, label: markerLabel, textStyle, holdAttr } = markerLook(r);
 
         return `
-          <div class="route-marker ${dim(findWallSectionAt(r.mapX, r.mapY, discipline))} ${disciplineOf(r) === "rope" ? "rope" : ""} ${completed ? "completed" : "uncompleted"} ${isNew ? "just-added" : ""} ${r.id === selectedRouteId ? "selected" : ""} ${!r.active ? "retired" : ""}"
+          <div class="route-marker ${dim(findWallSectionAt(r.mapX, r.mapY, discipline))} ${disciplineOf(r) === "rope" ? "rope" : ""} ${completed ? "completed" : "uncompleted"} ${isNew ? "just-added" : ""} ${r.id === selectedRouteId ? "selected" : ""} ${isProject(r.id) ? "project" : ""} ${!r.active ? "retired" : ""}"
                style="left:${r.mapX}%; top:${r.mapY}%; background:${markerBg};${textStyle}"
                data-route-id="${r.id}" data-kind="${disciplineOf(r)}"${holdAttr}
                role="button" tabindex="0" aria-label="${escapeHtml(routeLabel(r))}, ${r.holdType}, ${completed ? "completed" : "not yet completed"}${r.mediaCount ? `, ${r.mediaCount} photo${r.mediaCount === 1 ? "" : "s"}/videos` : ""}">
@@ -848,6 +919,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
       container.querySelector("#result-count").textContent = `${visibleRoutes.length} route${visibleRoutes.length === 1 ? "" : "s"}`;
     }
     syncFilterUI();
+    refreshPreview();
     applyTransform();
   }
 
@@ -1071,7 +1143,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     });
     // A tap on bare background (not a wall, marker or control) backs out to the full map.
     viewport.addEventListener("click", (e) => {
-      if (placementMode || moveMode || panMoved || e.target.closest(".wall-zone, .route-marker, button")) return;
+      if (placementMode || moveMode || panMoved || e.target.closest(".wall-zone, .route-marker, .route-preview, button")) return;
       if (zoomedSectionId && !singleSection()) exitZoomedSection();
       animateNextTransform(fitToScreen);
     });
@@ -1202,5 +1274,6 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     destroyed = true;
     clearInterval(pollTimer);
     closeListPopover();
+    preview.hide();
   };
 }
