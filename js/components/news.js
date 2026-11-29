@@ -9,6 +9,16 @@ export const NEWS_ICON = "/assets/icons/news.svg";
 
 const NEWS = [
   {
+    id: "projects",
+    title: "Pick Your Projects!",
+    text: "Open a route's details and tap the star at the top to mark it as a project. Projects get a glowing yellow ring on the map, in the route preview, in the route details and in your climbing log.",
+  },
+  {
+    id: "route-preview",
+    title: "A Simpler Route View!",
+    text: "Tap a route on the map and a small card pops up above it with its grade, hold type and a Log Send button. Swipe it left or right to move between routes. Tap the grade button on the card to open the full route details, just like before.",
+  },
+  {
     id: "suggestions",
     title: "Send Me Suggestions!",
     text: "Got an idea or found something off? Go to Profile, scroll to Settings and tap Send a Suggestion.",
