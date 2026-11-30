@@ -1,6 +1,6 @@
 import { getRoutes, getAllTags, getCurrentUser, getLogEntries, updateRoute, getGyms, isProject } from "../data/api.js";
 import {
-  HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, HOLD_TYPES, ROPE_BASE_GRADES, CLIMB_TYPES, DISCIPLINES, DISCIPLINE_LABELS,
+  MAGMA_11, HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, HOLD_TYPES, ROPE_BASE_GRADES, CLIMB_TYPES, DISCIPLINES, DISCIPLINE_LABELS,
   aspectRatioFor, sectionsFor, sectionPolygons, maxGradeFor, disciplineOf, gradeScaleLabel, formatRopeGrade, routeLabel,
   findWallSectionAt, mapOf, CAVE_ID,
 } from "../data/constants.js";
@@ -35,10 +35,6 @@ function toSvgPoints(points) {
 // 0-10. Difficulty buckets 1:1 with grade (0-10 by 1); completions bucket by
 // dividing the finish count by 3 (0-30 by 3), both clamped into the same
 // 11-step palette so the two views read consistently.
-const MAGMA_11 = [
-  "#000004", "#140e36", "#3b0f70", "#641a80", "#8c2981",
-  "#b73779", "#de4968", "#f7705c", "#fe9f6d", "#fecf92", "#fcfdbf",
-];
 const HEAT_NO_DATA = "#6b6f76"; // same as --pr-text-soft — kept distinct from magma's black so "no data" never reads as "hardest/least"
 
 // Inverted: low value -> pale (index 0 end of MAGMA_11), high value -> dark.

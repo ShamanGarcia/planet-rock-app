@@ -3,6 +3,7 @@
 // the canvas so re-renders (e.g. after a new vote) don't leak chart objects.
 
 import { getAccent } from "../accent.js";
+import { MAGMA_11 } from "../data/constants.js";
 
 // Canvas text doesn't inherit page CSS fonts, so Chart.js needs this set once.
 Chart.defaults.font.family = "W95FA, sans-serif";
@@ -25,6 +26,8 @@ export function shadesOf(hex, n) {
     return `rgb(${mix(light[0], dark[0])},${mix(light[1], dark[1])},${mix(light[2], dark[2])})`;
   });
 }
+
+function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
 
 function mount(canvas, config) {
   if (canvas._chartInstance) canvas._chartInstance.destroy();
@@ -75,6 +78,30 @@ export function renderBarChart(canvas, labels, data, color = getAccent()) {
       scales: {
         x: { grid: { display: false }, ticks: { font: { size: 11 } } },
         y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } }, grid: { color: "#eee" } },
+      },
+    },
+  });
+}
+
+// Every logged send as a dot: x = when, y = grade, filled with the magma color for that grade
+// (pale = easiest, black = hardest). points: [{ x: ms, y: grade }]; gradeLabel(y) names a grade.
+export function renderScatterChart(canvas, points, { maxGrade, gradeLabel, rope }) {
+  const color = (g) => MAGMA_11[clamp(Math.round(10 - (g * 10) / maxGrade), 0, 10)];
+  const xs = points.map((p) => p.x);
+  const pad = Math.max((Math.max(...xs) - Math.min(...xs)) * 0.05, 86400000); // keep the edge dots whole
+  const day = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" });
+  return mount(canvas, {
+    type: "scatter",
+    data: { datasets: [{ data: points, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: points.map((p) => color(p.y)), pointBorderColor: "#8a8a8a", pointBorderWidth: 1 }] },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${gradeLabel(c.parsed.y)} · ${day(c.parsed.x)}` } } },
+      scales: {
+        x: { type: "linear", min: Math.min(...xs) - pad, max: Math.max(...xs) + pad, grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 11 }, callback: (v) => day(v) } },
+        y: {
+          min: -1, max: maxGrade + 1, grid: { color: "#eee" }, // a grade of room either side so edge dots aren't cut off
+          ticks: { stepSize: 1, font: { size: 11 }, callback: (v) => (v < 0 || v > maxGrade || (rope && v % 3 !== 1) ? "" : gradeLabel(v)) },
+        },
       },
     },
   });

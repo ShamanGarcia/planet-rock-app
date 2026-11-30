@@ -1128,3 +1128,4 @@ button.grade-badge{ border:none; }
   position:absolute; top:-12px; right:-12px; width:28px; height:28px; border:none; border-radius:50%;
   background:var(--pr-text-soft); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:var(--pr-shadow);
 }
+#time-scatter.active{ background:var(--pr-ink); color:#fff; border-color:var(--pr-ink); }

@@ -26,6 +26,12 @@ export const HOLD_COLOR_TEXT = {
   Blue: "#fff", Purple: "#fff", Pink: "#fff", Black: "#fff", White: "#1b1d21",
 };
 
+// 11 steps of the magma colormap, black (hardest) to pale yellow (easiest); heatmaps and the stats scatter plot share it.
+export const MAGMA_11 = [
+  "#000004", "#140e36", "#3b0f70", "#641a80", "#8c2981",
+  "#b73779", "#de4968", "#f7705c", "#fe9f6d", "#fecf92", "#fcfdbf",
+];
+
 export const MAX_GRADE = 12; // V0..V11, then 12 = "V11+"
 
 // Rope climbs sit on a separate scale. A rope grade is stored as an index into

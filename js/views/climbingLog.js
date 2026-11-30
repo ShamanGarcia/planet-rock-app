@@ -7,7 +7,7 @@ import { getDiscipline, storeDiscipline } from "../data/discipline.js";
 import { disciplineButtonsHTML } from "../components/disciplineToggle.js";
 import { formatDate, escapeHtml, clamp, dismissOverlay,weekStart, weekWindow, weekWindowLabel, WEEKS_PER_WINDOW } from "../utils.js";
 import { getAccent } from "../accent.js";
-import { renderBarChart, renderRadarChart, renderPieChart, renderLineChart, shadesOf } from "../components/charts.js";
+import { renderBarChart, renderRadarChart, renderPieChart, renderLineChart, renderScatterChart, shadesOf } from "../components/charts.js";
 
 const NEXT_CHART_MODE = { bar: "radar", radar: "pie", pie: "bar" };
 const CHART_MODE_LABEL = { bar: "Bar", radar: "Radar", pie: "Pie" };
@@ -412,10 +412,13 @@ export function renderClimbingLog(container, userId, { title = "Climbing Log", c
         </div>
         <div class="card card-pad chart-card" style="grid-column:1/-1;">
           <div style="position:absolute;top:12px;right:12px;display:flex;gap:6px;">
+            <button class="btn btn-outline btn-sm" id="time-scatter" aria-pressed="false" aria-label="Scatter plot of every send" title="Scatter plot"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="6" cy="17" r="2.4"/><circle cx="11" cy="11" r="2.4"/><circle cx="17" cy="14" r="2.4"/><circle cx="19" cy="6" r="2.4"/></svg></button>
+            <span id="time-nav" style="display:flex;gap:6px;">
             <button class="btn btn-outline btn-sm" id="time-prev" aria-label="Previous 3 months">‹</button>
             <button class="btn btn-outline btn-sm" id="time-next" aria-label="Next 3 months">›</button>
+            </span>
           </div>
-          <h3>Climbs Over Time</h3><p>Sends per week · <span id="time-range"></span></p>
+          <h3>Climbs Over Time</h3><p><span id="time-sub">Sends per week · <span id="time-range"></span></span></p>
           <div class="chart-box"><canvas id="c-time"></canvas></div>
         </div>
       </div>
@@ -467,6 +470,24 @@ export function renderClimbingLog(container, userId, { title = "Climbing Log", c
       body.querySelector("#time-next").disabled = timeOffset === 0;
       body.querySelector("#time-prev").disabled = !earliest || weeks[0] <= earliest;
     }
+    // Scatter: every send in this discipline as one dot, time across, grade up, magma-colored by grade.
+    let scatter = false;
+    function drawScatter() {
+      const points = allEntries
+        .filter((e) => disciplineOf(routeData(e)) === discipline)
+        .map((e) => { const d = routeData(e); const g = d.officialGrade ?? d.communityGrade; return { x: new Date(e.completedAt).getTime(), y: g == null ? null : discipline === "rope" ? Math.round(g) : g }; })
+        .filter((p) => p.y !== null && !Number.isNaN(p.x));
+      renderScatterChart(body.querySelector("#c-time"), points, { maxGrade: maxGradeFor(discipline), gradeLabel: (g) => gradeScaleLabel(g, discipline), rope: discipline === "rope" });
+    }
+    function drawActivity() {
+      const btn = body.querySelector("#time-scatter");
+      btn.classList.toggle("active", scatter);
+      btn.setAttribute("aria-pressed", String(scatter));
+      body.querySelector("#time-nav").style.display = scatter ? "none" : "flex";
+      body.querySelector("#time-sub").innerHTML = scatter ? "Every logged send · grade over time" : 'Sends per week · <span id="time-range"></span>';
+      if (scatter) drawScatter(); else drawTime();
+    }
+    body.querySelector("#time-scatter").addEventListener("click", () => { scatter = !scatter; drawActivity(); });
     drawTime();
     body.querySelector("#time-prev").addEventListener("click", () => { timeOffset += 1; drawTime(); });
     body.querySelector("#time-next").addEventListener("click", () => { timeOffset -= 1; drawTime(); });
