@@ -23,7 +23,12 @@ import { escapeHtml, clamp, polygonCentroid, polygonBounds, dismissOverlay } fro
 // The rope area is far smaller on screen than the boulder gym, so it gets a
 // narrower base canvas — its markers then read at the fit-to-screen zoom
 // instead of needing a tap-to-zoom step the way boulder walls do.
-const canvasWidth = (d) => (d === "rope" ? 520 : 1000);
+// The rope canvas is laid out at the same 1000px base as the boulder one so the browser draws it
+// identically (a 520px layer stretched ~2x looked soft); ROPE_K scales the markers and names up
+// to match (CSS `zoom` on .map-canvas.rope-map), and the zoom ceiling drops by the same factor.
+const ROPE_K = 1000 / 520;
+const canvasWidth = () => 1000;
+const maxScaleFor = (d) => (d === "rope" ? MAX_SCALE / ROPE_K : MAX_SCALE);
 const canvasHeight = (d) => Math.round(canvasWidth(d) / aspectRatioFor(d));
 
 function toSvgPoints(points) {
@@ -276,6 +281,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
   let CANVAS_H = canvasHeight(discipline);
   canvas.style.width = `${CANVAS_W}px`;
   canvas.style.height = `${CANVAS_H}px`;
+  canvas.classList.toggle("rope-map", discipline === "rope");
   // A discipline with a single section (rope) has nothing to zoom between, so
   // it stays "zoomed" into that section: no area picker, and RESET is always at hand.
   const sections = () => sectionsFor(discipline);
@@ -363,6 +369,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     CANVAS_H = canvasHeight(next);
     canvas.style.width = `${CANVAS_W}px`;
     canvas.style.height = `${CANVAS_H}px`;
+    canvas.classList.toggle("rope-map", next === "rope");
     listSection = null;
     closePreview();
     newlyAddedRouteId = null;
@@ -664,7 +671,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     box = { minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])), minY: Math.min(...pts.map((p) => p[1])), maxY: Math.max(...pts.map((p) => p[1])) };
     const w = box.maxX - box.minX || 1;
     const h = box.maxY - box.minY || 1;
-    const scale = clamp(Math.min(rect.width / w, rect.height / h) * 0.85, MIN_SCALE, MAX_SCALE);
+    const scale = clamp(Math.min(rect.width / w, rect.height / h) * 0.85, MIN_SCALE, maxScaleFor(discipline));
     viewState.scale = scale;
     viewState.tx = (rect.width - w * scale) / 2 - box.minX * scale;
     viewState.ty = (rect.height - h * scale) / 2 - box.minY * scale;
@@ -1019,7 +1026,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
       const rect = viewport.getBoundingClientRect();
       const px = clientX - rect.left;
       const py = clientY - rect.top;
-      const newScale = clamp(viewState.scale * factor, MIN_SCALE, MAX_SCALE);
+      const newScale = clamp(viewState.scale * factor, MIN_SCALE, maxScaleFor(discipline));
       const ratio = newScale / viewState.scale;
       viewState.tx = px - ratio * (px - viewState.tx);
       viewState.ty = py - ratio * (py - viewState.ty);
@@ -1084,7 +1091,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
           const factor = dist / pinchStartDist;
           const rect = viewport.getBoundingClientRect();
           const px = midX - rect.left, py = midY - rect.top;
-          const newScale = clamp(pinchStartScale * factor, MIN_SCALE, MAX_SCALE);
+          const newScale = clamp(pinchStartScale * factor, MIN_SCALE, maxScaleFor(discipline));
           const ratio = newScale / viewState.scale;
           viewState.tx = px - ratio * (px - viewState.tx);
           viewState.ty = py - ratio * (py - viewState.ty);

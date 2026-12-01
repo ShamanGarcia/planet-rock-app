@@ -285,6 +285,7 @@ h1, h2, h3, .mini-popup-title{ text-transform: uppercase; }
 .map-canvas.animating{ transition:transform var(--t-base) var(--ease-out); }
 .map-canvas.animating .route-marker{ transition:transform var(--t-fast) var(--ease-out), rotate var(--t-base) var(--ease-out); }
 .map-canvas.animating .wall-label{ transition:transform var(--t-base) var(--ease-out), opacity var(--t-base) ease; }
+.map-canvas.rope-map .route-marker, .map-canvas.rope-map .wall-label{ zoom:1.923; } /* = ROPE_K in gymMap.js */
 .floor-plan{ position:absolute; inset:0; width:100%; height:100%; display:block; }
 .wall-zone{ fill:#36454F; stroke:rgba(27,29,33,.35); stroke-width:.3; opacity:.92; cursor:pointer; }
 /* The Cave: a bouldering area inside the rope room, a lighter grey than the walls. */
