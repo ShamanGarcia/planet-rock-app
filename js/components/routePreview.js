@@ -9,8 +9,16 @@ import { escapeHtml, clamp } from "../utils.js";
 const SWIPE_PX = 60;
 const X_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
-export function createRoutePreview(viewport, { onOpen, onLogSend, onClose, onStep }) {
+const BOLT_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 2L5 13.5h6L10 22l9-12h-6.2z"/></svg>`;
+const CAMERA_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg>`;
+
+// Log Send works in two taps: the first expands the card to reveal Flash and Camera, the
+// second (onConfirm(flash)) logs the send. Flash is local state; Camera is onCamera().
+export function createRoutePreview(viewport, { onOpen, onConfirm, onCamera, onClose, onStep }) {
   let el = null;
+  let flash = false;
+  let lastMarker = null;
+  let busy = false; // a send is being logged: ignore further taps
   let swallowClick = false; // the click that ends a swipe must not open the drawer / log a send
 
   function wire() {
@@ -44,7 +52,21 @@ export function createRoutePreview(viewport, { onOpen, onLogSend, onClose, onSte
       if (swallowClick) return;
       if (e.target.closest(".preview-close")) onClose();
       else if (e.target.closest(".preview-badge")) onOpen();
-      else if (e.target.closest(".preview-send")) onLogSend();
+      else if (e.target.closest(".preview-flash")) {
+        flash = !flash;
+        e.target.closest(".preview-flash").classList.toggle("on", flash);
+      } else if (e.target.closest(".preview-camera")) onCamera();
+      else if (e.target.closest(".preview-send")) {
+        if (!el.classList.contains("expanded")) {
+          el.classList.add("expanded");
+          const t0 = performance.now(); // the card grows downward, so keep it above its marker while it does
+          const follow = () => { place(lastMarker); if (el && performance.now() - t0 < 260) requestAnimationFrame(follow); };
+          follow();
+        } else if (!busy) {
+          busy = true;
+          Promise.resolve(onConfirm(flash)).finally(() => { busy = false; });
+        }
+      }
     });
   }
 
@@ -67,7 +89,12 @@ export function createRoutePreview(viewport, { onOpen, onLogSend, onClose, onSte
         ${route.holdType ? `<div class="g-label">${escapeHtml(route.holdType)}</div>` : ""}
         <div class="g-hint">click for more</div>
       </button>
-      <button type="button" class="btn btn-primary preview-send">Log Send</button>`;
+      <button type="button" class="btn btn-primary preview-send">Log Send</button>
+      <div class="preview-extra"><div>
+        <button type="button" class="preview-flash" aria-label="Flash">${BOLT_ICON}</button>
+        <button type="button" class="preview-camera" aria-label="Add a photo or video">${CAMERA_ICON}</button>
+      </div></div>`;
+      flash = false;
     }
     if (slideFrom) el.animate([{ opacity: 0, translate: `${slideFrom * 36}px` }, { opacity: 1, translate: "0" }], { duration: 180, easing: "ease-out" });
   }
@@ -75,6 +102,8 @@ export function createRoutePreview(viewport, { onOpen, onLogSend, onClose, onSte
   // Centers the card above the marker (below it when there's no room), kept inside the map.
   function place(markerEl) {
     if (!el || !markerEl) return;
+    lastMarker = markerEl;
+    el.style.setProperty("--pv-badge-h", `${el.querySelector(".preview-badge").offsetHeight}px`);
     const v = viewport.getBoundingClientRect(), m = markerEl.getBoundingClientRect();
     const w = el.offsetWidth, h = el.offsetHeight, gap = 12;
     el.style.left = `${clamp(m.left + m.width / 2 - v.left - w / 2, 14, Math.max(14, v.width - w - 14))}px`;

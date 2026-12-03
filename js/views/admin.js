@@ -1,6 +1,6 @@
 import {
   getAllTags, deleteRoute, adminListUsers, adminDeleteUser, adminDeleteTag, getAllRoutesForAdmin,
-  adminGetStats, getUser,
+  adminGetStats, adminGetFeed, getUser,
 } from "../data/api.js";
 import {
   HOLD_COLORS, HOLD_COLOR_HEX, DISCIPLINES, DISCIPLINE_LABELS, maxGradeFor, sectionsFor, disciplineOf, gradeScaleLabel, formatGrade,
@@ -10,7 +10,7 @@ import { openPasswordPromptModal } from "../components/passwordPromptModal.js";
 import { showToast } from "../components/toast.js";
 import { getAccent } from "../accent.js";
 import { renderLineChart } from "../components/charts.js";
-import { renderClimbingLog } from "./climbingLog.js";
+import { renderClimbingLog, snapshotLabel } from "./climbingLog.js";
 import { ADMIN_PASSWORD } from "../adminAuth.js";
 
 // Mirrors backend/server.py's ADMIN_DELETE_PASSWORD.
@@ -51,6 +51,7 @@ export function renderAdmin(container) {
           <button type="button" class="${tab === "users" ? "active" : ""}" data-tab="users">Users</button>
           <button type="button" class="${tab === "tags" ? "active" : ""}" data-tab="tags">Tags</button>
           <button type="button" class="${tab === "climbs" ? "active" : ""}" data-tab="climbs">Climbs</button>
+          <button type="button" class="${tab === "feed" ? "active" : ""}" data-tab="feed">Feed</button>
         </div>
         <div id="admin-body"><div class="empty-state card">Loading…</div></div>
       </div>
@@ -63,7 +64,21 @@ export function renderAdmin(container) {
     const body = container.querySelector("#admin-body");
     if (tab === "users") await renderUsersTab(body);
     else if (tab === "tags") await renderTagsTab(body);
+    else if (tab === "feed") await renderFeedTab(body);
     else await renderClimbsTab(body);
+  }
+
+  // ---------- Feed ----------
+  // Every send, newest first: who logged it and which climb. Re-fetched each time the tab opens.
+  async function renderFeedTab(body) {
+    let feed = [];
+    try { feed = await adminGetFeed(ADMIN_PASSWORD); }
+    catch { showToast("Couldn't load the feed"); }
+    body.innerHTML = feed.length ? `<div class="info-list">${feed.map((f) => `
+      <div class="info-row">
+        <span class="k">${escapeHtml(f.userName)}</span>
+        <span class="v">${escapeHtml(snapshotLabel(f))}${f.flash ? " ⚡" : ""} · ${formatDate(f.completedAt)}</span>
+      </div>`).join("")}</div>` : `<div class="page-sub">No sends yet.</div>`;
   }
 
   // ---------- Dashboard ----------

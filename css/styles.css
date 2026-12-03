@@ -1125,8 +1125,21 @@ button.grade-badge{ border:none; }
 }
 .route-preview .preview-badge{ flex:none; width:108px; margin:0; cursor:pointer; }
 .route-preview .preview-send{ flex:none; width:108px; font-size:17px; font-weight:800; border-radius:12px; }
+/* Log Send's second step: Flash and Camera grow out of the bottom, each half the card wide and half the badge tall. */
+.route-preview{ flex-wrap:wrap; gap:0 8px; width:240px; box-sizing:border-box; }
+.route-preview .preview-extra{ flex:0 0 100%; display:grid; grid-template-rows:0fr; transition:grid-template-rows .22s var(--ease-out); }
+.route-preview.expanded .preview-extra{ grid-template-rows:1fr; }
+.route-preview .preview-extra > div{ overflow:hidden; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.route-preview .preview-extra button{
+  height:calc(var(--pv-badge-h, 76px) / 2); margin-top:8px; border:none; border-radius:12px;
+  background:#efece5; color:#a8a39a; display:flex; align-items:center; justify-content:center;
+}
+.route-preview .preview-extra .preview-camera{ color:var(--pr-ink); }
+.route-preview .preview-flash.on{ background:#FFD500; color:#1b1d21; }
 .route-preview .preview-close{
   position:absolute; top:-12px; right:-12px; width:28px; height:28px; border:none; border-radius:50%;
   background:var(--pr-text-soft); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:var(--pr-shadow);
 }
+/* Rope climb-type pills in the tags row: tags are light with dark text, these are the reverse. */
+.chip.type-chip{ background:var(--pr-ink); color:#fff; }
 #time-scatter.active{ background:var(--pr-ink); color:#fff; border-color:var(--pr-ink); }

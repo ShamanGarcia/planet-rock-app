@@ -49,6 +49,13 @@ export function hexToHsv(hex) {
   return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
 }
 
+// Text color that reads on a hex background: white on dark colors, near-black on light ones.
+export function readableText(hex) {
+  if (!isHex(hex)) return null;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b < 150 ? "#fff" : "#1b1d21";
+}
+
 export function applyAccent(hex) {
   const color = isHex(hex) ? hex.toLowerCase() : DEFAULT_ACCENT;
   const root = document.documentElement.style;

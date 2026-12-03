@@ -260,7 +260,7 @@ def get_route_finishes(route_id):
 # list only reveals a name against a route that's already visible to everyone).
 def get_route_senders(route_id):
     sender_ids = {l["userId"] for l in DB["climbingLog"] if l["routeId"] == route_id}
-    return [{"id": u["id"], "name": u["name"]} for u in DB["users"]
+    return [{"id": u["id"], "name": u["name"], "accentColor": u.get("accentColor")} for u in DB["users"]
             if u["id"] in sender_ids and u["privacy"]["logPublic"]]
 
 
@@ -952,6 +952,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._admin_list_users(qs.get("password", ""))
         if path == "/api/admin/stats" and method == "GET":
             return self._admin_stats(qs.get("password", ""))
+        if path == "/api/admin/feed" and method == "GET":
+            return self._admin_feed(qs.get("password", ""))
         m = re.match(r"^/api/admin/users/([^/]+)$", path)
         if method == "DELETE" and m:
             return self._admin_delete_user(m.group(1))
@@ -1690,6 +1692,15 @@ class Handler(BaseHTTPRequestHandler):
             "sendsThisWeek": sum(recent(l["completedAt"]) for l in DB["climbingLog"]),
             "signupDates": sorted(u["createdAt"] for u in DB["users"]),
         })
+
+    def _admin_feed(self, password):
+        self._auth()
+        if password != ADMIN_PASSWORD:
+            raise ApiError(403, "Incorrect admin password.")
+        names = {u["id"]: u["name"] for u in DB["users"]}
+        latest = sorted(DB["climbingLog"], key=lambda l: l["completedAt"], reverse=True)[:100]
+        self._json(200, [{"id": l["id"], "userName": names.get(l["userId"], "Unknown"), "completedAt": l["completedAt"],
+                          "flash": bool(l.get("flash")), "snapshot": l.get("snapshot", {})} for l in latest])
 
     def _admin_delete_user(self, user_id):
         self._auth()

@@ -82,7 +82,7 @@ export function renderProfile(container) {
           <div class="card card-pad">
             <div class="section-title" style="margin-top:0;">Your Stats</div>
             <div class="stats-grid" style="grid-template-columns:repeat(2,1fr);">
-              <div class="stat-tile"><div class="stat-value">${stats.totalClimbs}</div><div class="stat-label">Total Climbs</div></div>
+              <div class="stat-tile"><div class="stat-value">${stats.totalClimbs + (stats.rope?.totalClimbs || 0)}</div><div class="stat-label">Total Climbs</div></div>
               <div class="stat-tile"><div class="stat-value">${stats.highestGrade === null ? "—" : formatGrade(stats.highestGrade)}</div><div class="stat-label">${stats.rope?.totalClimbs ? "Highest Boulder Grade" : "Highest Grade"}</div></div>
               ${stats.rope?.totalClimbs ? `<div class="stat-tile"><div class="stat-value">${stats.rope.highestGrade === null ? "—" : formatGrade(stats.rope.highestGrade, "rope")}</div><div class="stat-label">Highest Rope Grade</div></div>` : ""}
               <div class="stat-tile"><div class="stat-value">${stats.favoriteStyleCalculated || "—"}</div><div class="stat-label">Favorite Style</div></div>

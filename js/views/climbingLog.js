@@ -31,7 +31,7 @@ function routeData(entry) {
   return entry.route || entry.snapshot;
 }
 
-function snapshotLabel(entry) {
+export function snapshotLabel(entry) {
   const data = routeData(entry);
   const base = `${data.holdColor} ${formatGrade(data.officialGrade, disciplineOf(data))}`;
   const place = wallSectionName(data.wallSection);

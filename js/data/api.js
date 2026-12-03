@@ -325,6 +325,10 @@ export async function relationshipWith(otherUserId) {
 export function adminListUsers(password) {
   return request("GET", `/api/admin/users?password=${encodeURIComponent(password)}`);
 }
+export function adminGetFeed(password) {
+  return request("GET", `/api/admin/feed?password=${encodeURIComponent(password)}`);
+}
+
 export function adminGetStats(password) {
   return request("GET", `/api/admin/stats?password=${encodeURIComponent(password)}`);
 }

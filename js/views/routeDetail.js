@@ -9,10 +9,11 @@ import {
 import { renderRadarChart } from "../components/charts.js";
 import { openGradePopover, closeGradePopover, gradePopoverAnchor } from "../components/gradePopover.js";
 import { openLogSendSheet } from "../components/logSendSheet.js";
-import { openFullGallery, getCombinedMedia, openAddMediaForm, openRemoveMedia, previewThumbHTML, canRemove } from "../components/gallery.js";
+import { openFullGallery, openAddMediaForm } from "../components/gallery.js";
+import { readableText } from "../accent.js";
 import { openPasswordPromptModal } from "../components/passwordPromptModal.js";
 import { showToast } from "../components/toast.js";
-import { escapeHtml, dismissOverlay } from "../utils.js";
+import { escapeHtml, dismissOverlay, addedAgo } from "../utils.js";
 
 // Same shared-password pattern as resetWallModal's ROUTESETTER_KEY, scoped
 // to pulling a single climb off the map entirely.
@@ -82,7 +83,6 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
     const { route, tagDetails, communityGrade, gradeDistribution, mySends, senders } = detail;
     if ("official" in pending) route.officialGrade = pending.official; // not saved yet, but it's what the user picked
     const myEstimate = "estimate" in pending ? pending.estimate : detail.myEstimate;
-    const media = await getCombinedMedia(routeId);
     const label = routeLabel(route);
     const discipline = disciplineOf(route);
     const rope = discipline === "rope";
@@ -96,25 +96,18 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
 
     backdrop.innerHTML = `
       <div class="drawer ${isProject(routeId) ? "project" : ""}" role="dialog" aria-modal="true" aria-label="Route details for ${escapeHtml(label)}">
-        <div class="drawer-handle"></div>
+        ${rope && route.routeTitle ? `<div class="rope-meta-title" style="margin-bottom:8px;">${escapeHtml(route.routeTitle)}${route.setterInitials ? ` by ${escapeHtml(route.setterInitials)}` : ""}</div>` : ""}
         <div class="drawer-header">
-          <div class="route-title-row" style="width:100%; justify-content:flex-end; gap:8px;">
+          <div class="route-title-row" style="width:100%; gap:8px;">
+            <span class="page-sub" style="margin-right:auto;">${addedAgo(route.createdAt)}</span>
             ${!route.active ? '<span class="badge-soft">Retired</span>' : ""}
             <button type="button" class="icon-btn project-btn ${isProject(routeId) ? "on" : ""}" id="rd-project" aria-pressed="${isProject(routeId)}" aria-label="Project" title="Mark as a project"><span class="pb-text">PROJECT</span><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg></button>
+            <button class="icon-btn" style="background:#efece5;color:#1b1d21" id="rd-add-media" aria-label="Add a photo or video" title="Add a photo or video"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg></button>
+            <button class="icon-btn" style="background:#efece5;color:#1b1d21" id="rd-view-gallery" aria-label="View gallery" title="View gallery"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></button>
             <button class="icon-btn" style="background:#efece5;color:#1b1d21" id="rd-adjust" aria-label="Adjust color and hold type" title="Adjust color and hold type"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
             <button class="icon-btn" style="background:#efece5;color:#1b1d21" id="rd-close" aria-label="Close">X</button>
           </div>
         </div>
-
-        ${rope && (route.routeTitle || route.setterInitials || (route.climbTypes || []).length) ? `
-        <div class="rope-meta">
-          ${route.routeTitle ? `<div class="rope-meta-title">${escapeHtml(route.routeTitle)}</div>` : ""}
-          ${route.setterInitials ? `<div class="page-sub">Set by ${escapeHtml(route.setterInitials)}</div>` : ""}
-          ${(route.climbTypes || []).length ? `<div class="chip-row">${route.climbTypes.map((t) => `<span class="chip">${escapeHtml(CLIMB_TYPE_LABELS[t] || t)}</span>`).join("")}</div>` : ""}
-        </div>` : ""}
-
-
-        ${mySends ? `<div class="page-sub">You've sent this ${mySends}×</div>` : ""}
 
         <div class="grade-badges">
           <div class="grade-badge" style="background:${HOLD_COLOR_HEX[route.holdColor]};color:${HOLD_COLOR_TEXT[route.holdColor]};">
@@ -143,7 +136,8 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
 
         <div class="section-title">Route Tags</div>
         <div id="rd-tags" class="chip-row">
-          ${tagDetails.length ? tagDetails.map((t) => tagRow(t)).join("") : `<div class="page-sub">No tags yet — be the first to add one.</div>`}
+          ${rope ? (route.climbTypes || []).map((t) => `<span class="chip type-chip">${escapeHtml(CLIMB_TYPE_LABELS[t] || t)}</span>`).join("") : ""}
+          ${tagDetails.length ? tagDetails.map((t) => tagRow(t)).join("") : (rope && (route.climbTypes || []).length ? "" : `<div class="page-sub">No tags yet — be the first to add one.</div>`)}
         </div>
         <div class="add-tag-row">
           <select id="rd-tag-select">
@@ -154,20 +148,6 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
           <button class="btn btn-outline btn-sm" id="rd-add-tag-btn">Add</button>
         </div>
 
-        <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;">
-          Gallery
-          <span style="display:flex;gap:6px;">
-            ${media.some(canRemove) ? `<button class="btn btn-outline btn-sm" id="rd-remove-media">Remove Media</button>` : ""}
-            <button class="btn btn-outline btn-sm" id="rd-add-media">Add</button>
-          </span>
-        </div>
-        ${media.length ? `
-          <div class="gallery-preview-row">
-            ${media.slice(0, 4).map(previewThumbHTML).join("")}
-          </div>
-          <button class="btn btn-outline btn-sm btn-block" id="rd-view-gallery" style="margin-top:8px;">View Gallery (${media.length})</button>
-        ` : `<div class="page-sub">No photos or videos yet.</div>`}
-
         <div class="log-send-bar">
           <button class="btn ${alreadySent ? "btn-success" : "btn-primary"} btn-block" id="rd-log-send" ${!route.active ? "disabled" : ""} style="${alreadySent ? "cursor:default;" : ""}">
             ${alreadySent ? "SENT!" : "Log Send"}
@@ -176,10 +156,8 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
 
         <div class="section-title">Climbers Who've Sent This</div>
         ${climbersSent.length
-          ? `<div class="chip-row">${climbersSent.map((c) => `<span class="chip">${escapeHtml(c.name)}</span>`).join("")}</div>`
+          ? `<div class="chip-row">${climbersSent.map((c) => `<span class="chip" ${readableText(c.accentColor) ? `style="background:${c.accentColor};color:${readableText(c.accentColor)};"` : ""}>${escapeHtml(c.name)}</span>`).join("")}</div>`
           : `<div class="page-sub">No one has sent this yet.</div>`}
-
-        <button class="btn btn-danger btn-block" id="rd-delete-route" style="margin-top:20px;">Delete This Climb</button>
       </div>
     `;
 
@@ -187,7 +165,6 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
     backdrop.querySelector("#rd-close").addEventListener("click", close);
     backdrop.querySelector("#rd-view-gallery")?.addEventListener("click", () => openFullGallery(routeId, label));
     backdrop.querySelector("#rd-add-media").addEventListener("click", () => openAddMediaForm(routeId, label, { onAdded: () => { if (backdrop.isConnected) render(); } })); // runs when the background upload lands
-    backdrop.querySelector("#rd-remove-media")?.addEventListener("click", () => openRemoveMedia(routeId, label, { onChanged: () => { if (backdrop.isConnected) render(); } }));
     const projectBtn = backdrop.querySelector("#rd-project");
     projectBtn.addEventListener("click", async () => {
       const on = !projectBtn.classList.contains("on");
@@ -219,22 +196,6 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
       title: "Your estimate", current: pending.estimate ?? myEstimate ?? undefined,
       onPreview: (grade) => { pending.estimate = grade; estimate.textContent = formatGrade(grade, discipline); },
     }));
-
-    backdrop.querySelector("#rd-delete-route").addEventListener("click", () => {
-      openPasswordPromptModal({
-        title: "Delete this climb?",
-        message: `${label} — this removes it from the map for everyone. This can't be undone.`,
-        expectedPassword: DELETE_PASSWORD,
-        confirmLabel: "DELETE",
-        danger: true,
-        onConfirm: async (pw) => {
-          await deleteRoute(routeId, pw);
-          showToast(`Removed ${label} from the map`);
-          onChanged?.();
-          close();
-        },
-      });
-    });
 
     backdrop.querySelector("#rd-add-tag-btn").addEventListener("click", async () => {
       const select = backdrop.querySelector("#rd-tag-select");
@@ -291,9 +252,27 @@ export function openRouteDetail(routeId, { onClose, onChanged } = {}) {
         <div class="field"><label for="ra-initials">Setter Initials</label><input id="ra-initials" maxlength="4" value="${escapeHtml(route.setterInitials || "")}" autocomplete="off" style="text-transform:uppercase;"/></div>` : ""}
         <button class="btn btn-primary btn-block" type="submit">Save</button>
         <button class="btn btn-ghost btn-block" type="button" id="ra-cancel">Cancel</button>
+        <button class="btn btn-danger btn-block" type="button" id="ra-delete" style="margin-top:6px;">Delete This Climb</button>
       </form>`;
     popup.addEventListener("click", (e) => { if (e.target === popup) closePopup(); });
     popup.querySelector("#ra-cancel").addEventListener("click", closePopup);
+    popup.querySelector("#ra-delete").addEventListener("click", () => {
+      const label = routeLabel(route);
+      openPasswordPromptModal({
+        title: "Delete this climb?",
+        message: `${label} — this removes it from the map for everyone. This can't be undone.`,
+        expectedPassword: DELETE_PASSWORD,
+        confirmLabel: "DELETE",
+        danger: true,
+        onConfirm: async (pw) => {
+          await deleteRoute(routeId, pw);
+          showToast(`Removed ${label} from the map`);
+          closePopup();
+          onChanged?.();
+          close();
+        },
+      });
+    });
     const pick = (attr, set) => popup.querySelectorAll(`[${attr}]`).forEach((b) => b.addEventListener("click", () => {
       set(b.getAttribute(attr));
       popup.querySelectorAll(`[${attr}]`).forEach((o) => o.classList.toggle("active", o === b));

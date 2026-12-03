@@ -72,6 +72,13 @@ export function wireScrollTrack(track, onIndexChange) {
   return (index) => track.scrollTo({ left: index * track.clientWidth, behavior: "smooth" });
 }
 
+// "Added today" / "Added 1 day ago" / "Added N days ago" (whole calendar days, local time).
+export function addedAgo(iso) {
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const n = Math.max(0, Math.round((day(new Date()) - day(new Date(iso))) / 86400000));
+  return n === 0 ? "Added today" : `Added ${n} day${n === 1 ? "" : "s"} ago`;
+}
+
 export function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
 }

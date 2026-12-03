@@ -1,4 +1,4 @@
-import { getRoutes, getAllTags, getCurrentUser, getLogEntries, updateRoute, getGyms, isProject } from "../data/api.js";
+import { getRoutes, getAllTags, getCurrentUser, getLogEntries, updateRoute, getGyms, isProject, logSend } from "../data/api.js";
 import {
   MAGMA_11, HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, HOLD_TYPES, ROPE_BASE_GRADES, CLIMB_TYPES, DISCIPLINES, DISCIPLINE_LABELS,
   aspectRatioFor, sectionsFor, sectionPolygons, maxGradeFor, disciplineOf, gradeScaleLabel, formatRopeGrade, routeLabel,
@@ -12,7 +12,8 @@ import { openAddRouteForm } from "../components/addRoute.js";
 import { openResetWallModal } from "../components/resetWallModal.js";
 import { renderRouteList, isListBusy, closeListPopover, sortRoutes } from "./gymList.js";
 import { createRoutePreview } from "../components/routePreview.js";
-import { openLogSendSheet } from "../components/logSendSheet.js";
+import { playSendCounter } from "../components/sendCounter.js";
+import { openAddMediaForm } from "../components/gallery.js";
 import { showToast } from "../components/toast.js";
 import { isAdminUnlocked } from "../adminAuth.js";
 import { escapeHtml, clamp, polygonCentroid, polygonBounds, dismissOverlay } from "../utils.js";
@@ -267,9 +268,18 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
   let slideNext = 0;  // direction the preview card slides in from after a swipe that changed area
   const preview = createRoutePreview(viewport, {
     onOpen: () => openRouteDetail(selectedRouteId, { onChanged: () => renderCanvasContents(), onClose: () => renderCanvasContents() }),
-    onLogSend: () => {
+    onConfirm: async (flash) => {
       const r = routesNow.find((x) => x.id === selectedRouteId);
-      if (r) openLogSendSheet(r.id, routeLabel(r), { onLogged: () => renderCanvasContents() });
+      if (!r) return;
+      try { await logSend(r.id, { flash }); } catch (err) { showToast(err.message); return; }
+      closePreview();
+      showToast("Send logged");
+      playSendCounter();
+      renderCanvasContents();
+    },
+    onCamera: () => {
+      const r = routesNow.find((x) => x.id === selectedRouteId);
+      if (r) openAddMediaForm(r.id, routeLabel(r));
     },
     onClose: () => closePreview(),
     onStep: (dir) => stepPreview(dir),

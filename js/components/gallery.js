@@ -170,7 +170,11 @@ export async function openFullGallery(routeId, label) {
     body.innerHTML = `<div class="empty-state"><div>No photos or videos yet for this route.</div><div class="page-sub">Attach one next time you log a send.</div></div>`;
     return;
   }
-  body.innerHTML = `<div class="gallery-grid">${media.map(mediaThumbHTML).join("")}</div>`;
+  body.innerHTML = `${media.some(canRemove) ? `<button class="btn btn-outline btn-sm" id="gal-remove" style="margin-bottom:10px;">Remove Media</button>` : ""}<div class="gallery-grid">${media.map(mediaThumbHTML).join("")}</div>`;
+  body.querySelector("#gal-remove")?.addEventListener("click", () => {
+    dismissOverlay(backdrop);
+    openRemoveMedia(routeId, label, { onChanged: () => openFullGallery(routeId, label) });
+  });
   body.querySelectorAll(".gallery-item").forEach((btn) => {
     btn.addEventListener("click", () => openLightbox(media, Number(btn.getAttribute("data-idx"))));
   });
