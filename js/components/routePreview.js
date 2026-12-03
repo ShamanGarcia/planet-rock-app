@@ -91,8 +91,8 @@ export function createRoutePreview(viewport, { onOpen, onConfirm, onCamera, onCl
       </button>
       <button type="button" class="btn btn-primary preview-send">Log Send</button>
       <div class="preview-extra"><div>
-        <button type="button" class="preview-flash" aria-label="Flash">${BOLT_ICON}</button>
         <button type="button" class="preview-camera" aria-label="Add a photo or video">${CAMERA_ICON}</button>
+        <button type="button" class="preview-flash" aria-label="Flash">${BOLT_ICON}</button>
       </div></div>`;
       flash = false;
     }
