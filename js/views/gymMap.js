@@ -5,6 +5,7 @@ import {
   findWallSectionAt, mapOf, CAVE_ID,
 } from "../data/constants.js";
 import { getDiscipline, storeDiscipline } from "../data/discipline.js";
+import { gradeIconHTML } from "../components/gradeIcons.js";
 import { disciplineButtonsHTML } from "../components/disciplineToggle.js";
 import { openNews, unreadCount, NEWS_ICON } from "../components/news.js";
 import { openRouteDetail } from "./routeDetail.js";
@@ -898,7 +899,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
                style="left:${r.mapX}%; top:${r.mapY}%; background:${markerBg};${textStyle}"
                data-route-id="${r.id}" data-kind="${disciplineOf(r)}"${holdAttr}
                role="button" tabindex="0" aria-label="${escapeHtml(routeLabel(r))}, ${r.holdType}, ${completed ? "completed" : "not yet completed"}${r.mediaCount ? `, ${r.mediaCount} photo${r.mediaCount === 1 ? "" : "s"}/videos` : ""}">
-            <span class="marker-grade">${markerLabel}</span>
+            <span class="marker-grade">${gradeIconHTML(disciplineOf(r) === "boulder" && /^\d+\.\d\?$/.test(markerLabel) ? "V" + markerLabel : markerLabel)}</span>
           </div>
         `;
       })
