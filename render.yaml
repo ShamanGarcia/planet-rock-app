@@ -13,7 +13,7 @@ services:
     disk:
       name: planet-rock-data
       mountPath: /var/data
-      sizeGB: 1
+      sizeGB: 10
     domains:
       - thematchbook.org
       - www.thematchbook.org
