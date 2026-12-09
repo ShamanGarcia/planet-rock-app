@@ -1,6 +1,8 @@
 // Typed client for the existing Matchbook backend (backend/server.py). Same endpoints, same Bearer token
 // key as the legacy site; the only difference is VITE_API_BASE, so the beta site can call thematchbook.org.
 
+import { compressImageFile } from "@legacy/utils.js";
+
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "";
 const TOKEN_KEY = "planetRockToken";
 
@@ -91,6 +93,8 @@ export const api = {
     setToken(d.token);
     return { user: d.user, gymId: d.gymId };
   },
+  resetRequest: (email: string) => request("POST", "/api/auth/reset-request", { email }),
+  resetConfirm: (email: string, code: string, password: string) => request("POST", "/api/auth/reset-confirm", { email, code, password }),
   async logout() {
     try { await request("POST", "/api/auth/logout"); } catch { /* token may already be gone */ }
     setToken(null);
@@ -100,7 +104,7 @@ export const api = {
   routeDetail: (id: string) => request<RouteDetail>("GET", `/api/routes/${id}/detail`),
   log: (userId: string) => request<LogEntry[]>("GET", `/api/users/${userId}/log`),
   stats: (userId: string) => request<UserStats>("GET", `/api/users/${userId}/stats`),
-  logSend: (routeId: string, flash: boolean) => request("POST", `/api/routes/${routeId}/log`, { flash }),
+  logSend: (routeId: string, flash: boolean) => request<{ entry: { id: string } }>("POST", `/api/routes/${routeId}/log`, { flash }),
   estimate: (routeId: string, grade: number) => request("POST", `/api/routes/${routeId}/estimate`, { grade }),
   tags: () => request<Tag[]>("GET", "/api/tags"),
   addTag: (routeId: string, name: string) => request("POST", `/api/routes/${routeId}/tags`, { name }),
@@ -135,5 +139,21 @@ export const api = {
   reelComments: (id: string) => request<ReelComment[]>("GET", `/api/reel/${id}/comments`),
   reelComment: (id: string, text: string) => request("POST", `/api/reel/${id}/comments`, { text }),
   reelCommentDelete: (id: string, commentId: string) => request("DELETE", `/api/reel/${id}/comments/${commentId}`),
+  // Photos are shrunk to a 1280px JPEG first; videos go up as-is (server cap 25 MB). Chunked, like the legacy uploader.
+  async uploadMedia(routeId: string, file: File, opts: { logEntryId?: string; visibility?: "public" | "private" } = {}) {
+    const video = file.type.startsWith("video");
+    if (!video && !file.type.startsWith("image")) throw new Error("Choose a photo or a video.");
+    if (video && file.size > 25 * 1024 * 1024) throw new Error("Video too large (max 25MB).");
+    const blob: Blob = video ? file : await (await fetch(await compressImageFile(file))).blob();
+    const up = await request<{ id: string; chunkSize: number }>("POST", "/api/uploads", { kind: video ? "video" : "photo", size: blob.size });
+    const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    for (let off = 0; off < blob.size; off += up.chunkSize) {
+      const res = await fetch(`${BASE}/api/uploads/${up.id}?offset=${off}`, { method: "PUT", headers, body: blob.slice(off, off + up.chunkSize) });
+      if (!res.ok) throw new Error("Upload failed. Try again.");
+    }
+    return request("POST", `/api/uploads/${up.id}/complete`, { routeId, visibility: opts.visibility || "public", logEntryId: opts.logEntryId });
+  },
   deleteMedia: (id: string) => request("DELETE", `/api/media/${id}`, {}),
 };

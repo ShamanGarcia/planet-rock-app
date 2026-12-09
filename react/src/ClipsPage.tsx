@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { ChatBubble, Heart, MapPin, ShareIos, Trash } from "iconoir-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
@@ -124,11 +125,11 @@ function Clip({ item, index, muted, mine, onActive, onMap, onComments, onShare, 
         <div className="reel-route"><span className="reel-dot" style={{ background: (HOLD_COLOR_HEX as Record<string, string>)[item.route.holdColor] || "#888" }} />{reelRouteLabel(item)}</div>
       </div>
       <div className="reel-rail">
-        <button type="button" className="reel-act" onClick={() => onMap(item.route)} aria-label="Show this route on the map"><span>📍</span>Map</button>
-        <button type="button" className={`reel-act ${liked ? "on" : ""}`} onClick={like} aria-pressed={liked} aria-label="Like"><span>♥</span>{likes}</button>
-        <button type="button" className="reel-act" onClick={() => onComments(item)} aria-label="Comments"><span>💬</span>{commentCount ?? item.commentCount}</button>
-        <button type="button" className="reel-act" onClick={() => onShare(item)} aria-label="Share"><span>↗</span>Share</button>
-        {mine && <button type="button" className="reel-act" onClick={() => onDelete(item)} aria-label="Delete this clip"><span>🗑</span>Delete</button>}
+        <button type="button" className="reel-act" onClick={() => onMap(item.route)} aria-label="Show this route on the map"><MapPin width={22} height={22} />Map</button>
+        <button type="button" className={`reel-act ${liked ? "on" : ""}`} onClick={like} aria-pressed={liked} aria-label="Like"><Heart width={22} height={22} fill={liked ? "currentColor" : "none"} />{likes}</button>
+        <button type="button" className="reel-act" onClick={() => onComments(item)} aria-label="Comments"><ChatBubble width={22} height={22} />{commentCount ?? item.commentCount}</button>
+        <button type="button" className="reel-act" onClick={() => onShare(item)} aria-label="Share"><ShareIos width={22} height={22} />Share</button>
+        {mine && <button type="button" className="reel-act" onClick={() => onDelete(item)} aria-label="Delete this clip"><Trash width={22} height={22} />Delete</button>}
       </div>
     </section>
   );

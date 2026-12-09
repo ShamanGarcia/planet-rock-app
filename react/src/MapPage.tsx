@@ -2,8 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@astryxdesign/core/Button";
-import { VStack } from "@astryxdesign/core/VStack";
-import { HStack } from "@astryxdesign/core/HStack";
+import { NavArrowLeft, NavArrowRight, Xmark, Camera } from "iconoir-react";
 import {
   HOLD_COLOR_HEX, HOLD_COLOR_TEXT, aspectRatioFor, sectionsFor, sectionPolygons,
   disciplineOf, routeLabel, findWallSectionAt, mapOf, CAVE_ID,
@@ -16,6 +15,9 @@ import { defaultFilters, filtersActive, routeMatches, type Discipline, type Filt
 import { gradeLabel, markerLook, type Heat } from "./look";
 import { RouteDetail } from "./RouteDetail";
 import { RouteList } from "./RouteList";
+import { NewsSheet, unreadNews } from "./News";
+import { Px } from "./Px";
+import { usePlaySendCounter } from "./SendCounter";
 import { useSession } from "./session";
 import { DisciplineToggle } from "./ui";
 
@@ -68,6 +70,15 @@ export function MapPage() {
   const [newId, setNewId] = useState<string | null>(null); // yellow-ringed until any marker is tapped
   const [litId, setLitId] = useState<string | null>(null); // Random Climb's flashing marker
   const [randomRunning, setRandomRunning] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [newsOpen, setNewsOpen] = useState(false);
+  const [, setNewsTick] = useState(0);
+  const [pvOpen, setPvOpen] = useState(false); // Log Send tapped once: Flash + camera are showing
+  const [pvFlash, setPvFlash] = useState(false);
+  const [pvFile, setPvFile] = useState<File | null>(null);
+  const [pvBusy, setPvBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const playCounter = usePlaySendCounter();
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -89,6 +100,7 @@ export function MapPage() {
   const logQ = useQuery({ queryKey: ["log", user.id], queryFn: () => api.log(user.id) });
   const tagsQ = useQuery({ queryKey: ["tags"], queryFn: api.tags });
   const gymsQ = useQuery({ queryKey: ["gyms"], queryFn: api.gyms });
+  const meQ = useQuery({ queryKey: ["me", user.id], queryFn: () => api.me(user.id) });
   const completed = useMemo(() => new Set((logQ.data || []).map((e) => e.routeId)), [logQ.data]);
   const flashed = useMemo(() => new Set((logQ.data || []).filter((e) => e.flash).map((e) => e.routeId)), [logQ.data]);
   const tagNames = useMemo(() => new Map((tagsQ.data || []).map((t) => [t.id, t.name])), [tagsQ.data]);
@@ -121,7 +133,7 @@ export function MapPage() {
     const v = vp.getBoundingClientRect(), r = m.getBoundingClientRect();
     const cw = card.offsetWidth, ch = card.offsetHeight;
     let left = r.left + r.width / 2 - v.left - cw / 2;
-    left = clamp(left, 8, Math.max(8, v.width - cw - 8));
+    left = clamp(left, 18, Math.max(18, v.width - cw - 18));
     let top = r.top - v.top - ch - 10;
     if (top < 56) top = r.bottom - v.top + 10; // no room above: go below
     card.style.transform = `translate(${left}px, ${top}px)`;
@@ -207,7 +219,8 @@ export function MapPage() {
     ro.observe(vp);
     return () => ro.disconnect();
   }, [fitToScreen]);
-  useLayoutEffect(() => { apply(); }, [apply, selectedId, visible]);
+  useLayoutEffect(() => { apply(); }, [apply, selectedId, visible, pvOpen]);
+  useEffect(() => { setPvOpen(false); setPvFlash(false); setPvFile(null); }, [selectedId]);
 
   // Jump to a route from /map/:routeId (once its data is in).
   const focused = useRef<string | null>(null);
@@ -331,8 +344,24 @@ export function MapPage() {
       await api.logSend(r.id, flash);
       say(flash ? "Flash logged" : "Send logged");
       refresh();
+      playCounter(user.id);
     } catch (err) { say((err as Error).message, 2500); }
   };
+
+  // The preview card's second tap: log it, then upload any attached photo/video against the new log entry.
+  async function confirmSend() {
+    if (!selected || pvBusy) return;
+    setPvBusy(true);
+    try {
+      const { entry } = await api.logSend(selected.id, pvFlash);
+      say(pvFlash ? "Flash logged" : "Send logged");
+      refresh();
+      playCounter(user.id);
+      if (pvFile) api.uploadMedia(selected.id, pvFile, { logEntryId: entry.id }).then(() => { say("Media added"); qc.invalidateQueries({ queryKey: ["media"] }); }).catch((e) => say((e as Error).message, 3000));
+      setPvOpen(false); setPvFlash(false); setPvFile(null);
+    } catch (err) { say((err as Error).message, 2500); }
+    finally { setPvBusy(false); }
+  }
 
   // Random Climb: flashes through random markers, slowing down as it lands, then opens the winner's card.
   async function randomClimb() {
@@ -380,11 +409,19 @@ export function MapPage() {
         <DisciplineToggle value={discipline} onChange={setDiscipline} />
         <span className="count">{routesQ.isLoading ? "Loading…" : routesQ.isError ? "Couldn't load routes" : `${matching.length} routes`}</span>
         <span className="spacer" />
-        <button type="button" className="heat" aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}>{viewMode === "map" ? "☰" : "▦"}</button>
-        <button type="button" className={`heat ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" onClick={() => setFilterOpen(true)}>⚲</button>
-        <button type="button" className={`heat ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" onClick={() => setHeat(heat === "completed" ? null : "completed")}>✓</button>
-        <button type="button" className={`heat ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}>{discipline === "rope" ? "5." : "V"}</button>
-        <Button size="sm" variant="secondary" label="Random" isDisabled={randomRunning} onClick={randomClimb} />
+        <div className="layers">
+          {layersOpen && (
+            <div className="layers-panel">
+              <button type="button" className={`tool ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" title="Filters" onClick={() => setFilterOpen(true)}><Px name="filter" /></button>
+              <button type="button" className={`tool ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" title="Completed climbs" onClick={() => setHeat(heat === "completed" ? null : "completed")}><Px name="check" /></button>
+              <button type="button" className={`tool ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" title="Difficulty" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}><Px name="thermo" /></button>
+              <button type="button" className="tool" aria-label="Random climb" title="Random climb" disabled={randomRunning} onClick={randomClimb}><Px name="dice" /></button>
+            </div>
+          )}
+          <button type="button" className={`tool ${layersOpen ? "active" : ""}`} aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(!layersOpen)}><Px name="layer" /></button>
+        </div>
+        <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title="List view" onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name="list" /></button>
+        <button type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}><Px name="news" />{unreadNews(user.id) > 0 && <span className="badge-dot">{unreadNews(user.id)}</span>}</button>
         {filtered && <Button size="sm" variant="ghost" label="Clear filters" onClick={() => setFilters(defaultFilters(discipline))} />}
       </div>
 
@@ -458,32 +495,32 @@ export function MapPage() {
         </div>
 
         <div className="zoom-controls">
-          <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.2)}>+</button>
-          <button type="button" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>−</button>
-          <button type="button" aria-label="Reset view" onClick={() => { setSelectedId(null); backToFull(); }}>⤢</button>
-          <button type="button" aria-label="Rotate map 90 degrees" onClick={rotate}>⟳</button>
+          <button type="button" aria-label="Rotate map 90 degrees" onClick={rotate}><Px name="rotate" size={24} /></button>
+          <button type="button" aria-label="Reset view" onClick={() => { setSelectedId(null); backToFull(); }}><Px name="expand" size={24} /></button>
+          <button type="button" aria-label="Zoom out" onClick={() => zoomBy(0.8)}><Px name="zoomOut" size={24} /></button>
+          <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.2)}><Px name="zoomIn" size={24} /></button>
         </div>
 
-        <button type="button" className={`add-route-btn ${placing ? "cancel" : ""}`} onClick={() => { setPlacing(!placing); setSelectedId(null); }}>{placing ? "Cancel" : "+ Add Route"}</button>
+        <button type="button" className={`add-route-btn ${placing ? "cancel" : ""}`} aria-label={placing ? "Cancel adding a route" : "Add route"} title="Add route" onClick={() => { setPlacing(!placing); setSelectedId(null); }}>{placing ? "Cancel" : <Px name="addRoute" size={32} />}</button>
         {hint && <div className="map-hint">{hint}</div>}
 
         {selected && !placing && (
-          <div className="route-preview" ref={previewRef}>
+          <div className={`route-preview ${meQ.data?.projectIds?.includes(selected.id) ? "project" : ""}`} ref={previewRef}>
+            <button type="button" className="preview-close" aria-label="Close preview" onClick={() => setSelectedId(null)}><Xmark width={14} height={14} /></button>
+            <button type="button" className="preview-step prev" aria-label="Previous route" onClick={() => step(-1)}><NavArrowLeft width={18} height={18} /></button>
+            <button type="button" className="preview-step next" aria-label="Next route" onClick={() => step(1)}><NavArrowRight width={18} height={18} /></button>
             <button type="button" className="grade-badge" style={{ background: HOLD_COLOR_HEX[selected.holdColor as keyof typeof HOLD_COLOR_HEX], color: HOLD_COLOR_TEXT[selected.holdColor as keyof typeof HOLD_COLOR_TEXT] }} aria-label="Open route details" onClick={() => setDrawerId(selected.id)}>
               <strong>{gradeLabel(selected)}</strong>
               <small>{selected.holdType}</small>
             </button>
-            <VStack gap={1}>
-              <HStack gap={1}>
-                <Button size="sm" variant="primary" label="Log Send" onClick={() => logSend(selected, false)} />
-                <Button size="sm" variant="secondary" label="Flash" onClick={() => logSend(selected, true)} />
-              </HStack>
-              <HStack gap={1}>
-                <Button size="sm" variant="ghost" label="Previous route" isIconOnly icon={<span>‹</span>} onClick={() => step(-1)} />
-                <Button size="sm" variant="ghost" label="Next route" isIconOnly icon={<span>›</span>} onClick={() => step(1)} />
-                <Button size="sm" variant="ghost" label="Close" onClick={() => setSelectedId(null)} />
-              </HStack>
-            </VStack>
+            <button type="button" className="preview-send" disabled={pvBusy} onClick={() => (pvOpen ? confirmSend() : setPvOpen(true))}>{pvBusy ? "Logging…" : "Log Send"}</button>
+            {pvOpen && (
+              <div className="preview-extra">
+                <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => { setPvFile(e.target.files?.[0] || null); e.target.value = ""; }} />
+                <button type="button" className={`mini-btn ${pvFile ? "on" : ""}`} aria-label={pvFile ? `Attached: ${pvFile.name}` : "Add a photo or video"} title={pvFile ? pvFile.name : "Add a photo or video"} onClick={() => fileRef.current?.click()}><Camera width={22} height={22} /></button>
+                <button type="button" className={`mini-btn ${pvFlash ? "on" : ""}`} aria-pressed={pvFlash} aria-label="Flash" title="Flash" onClick={() => setPvFlash(!pvFlash)}><Px name="flash" /></button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -501,6 +538,7 @@ export function MapPage() {
 
       {toast && <div className="toast" role="status">{toast}</div>}
 
+      <NewsSheet userId={user.id} isOpen={newsOpen} onClose={() => setNewsOpen(false)} onChange={() => setNewsTick((n) => n + 1)} />
       <FilterSheet isOpen={filterOpen} onClose={() => setFilterOpen(false)} discipline={discipline} filters={filters} onChange={setFilters} tags={tagsQ.data || []} />
       <AddRouteSheet
         placement={placement} gymId={gymId} tags={tagsQ.data || []}

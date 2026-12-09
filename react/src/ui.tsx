@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, gradeScaleLabel } from "@legacy/data/constants.js";
 import type { Discipline } from "./filters";
 
@@ -49,5 +49,38 @@ export function Avatar({ user, size = 40 }: { user: { name: string; profilePictu
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, ["--ring" as string]: user.accentColor || "var(--color-border)" }}>
       {user.profilePicture ? <img src={user.profilePicture} alt="" /> : initials(user.name)}
     </span>
+  );
+}
+
+// A button showing the current grade; tapping opens a two-column grade grid (like the legacy popover). `none` adds a
+// full-width "no grade" row on top (e.g. "Ungraded"); without it the button shows `placeholder` until a grade is picked.
+export function GradePick({ discipline, value, onChange, none, placeholder, title }: { discipline: Discipline; value: number | null | undefined; onChange: (g: number | null) => void; none?: string; placeholder?: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  const max = discipline === "rope" ? 23 : 12;
+  const pick = (g: number | null) => { setOpen(false); onChange(g); };
+  return (
+    <div className="grade-pick" ref={box}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={title} onClick={() => setOpen(!open)}>
+        {value == null ? (none ?? placeholder ?? "Select") : gradeScaleLabel(value, discipline)}
+      </button>
+      {open && (
+        <div className="grade-pop" role="dialog" aria-label={title}>
+          <h4>{title}</h4>
+          <div className="cols">
+            {none !== undefined && <button type="button" className={`wide ${value == null ? "sel" : ""}`} onClick={() => pick(null)}>{none}</button>}
+            {Array.from({ length: max + 1 }, (_, g) => (
+              <button key={g} type="button" className={`${value === g ? "sel" : ""} ${g === max && (max + 1) % 2 === 1 ? "wide" : ""}`} onClick={() => pick(g)}>{gradeScaleLabel(g, discipline)}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

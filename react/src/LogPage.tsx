@@ -17,6 +17,8 @@ import { NEXT_MODE, ScatterChart, SeriesChart, TimeChart, type ChartMode } from 
 import type { Discipline } from "./filters";
 import { RouteDetail } from "./RouteDetail";
 import { Link } from "react-router-dom";
+import dayjs from "dayjs";
+import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
 import { useSession } from "./session";
 import { DisciplineToggle } from "./ui";
 
@@ -27,7 +29,6 @@ const ALL_SECTIONS = [...sectionsFor("boulder"), ...sectionsFor("rope")] as { id
 const areaName = (id: string | null | undefined) => ALL_SECTIONS.find((s) => s.id === id)?.name || null;
 // The live route if it still exists (so a later grade edit shows), else the snapshot taken at send time.
 const dataOf = (e: LogEntry) => (e.route || e.snapshot || {}) as Partial<Route>;
-const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const snapshotLabel = (e: LogEntry) => { const d = dataOf(e), place = areaName(d.wallSection); const base = `${d.holdColor} ${formatGrade(d.officialGrade ?? null, disciplineOf(d))}`; return place ? `${base} - ${place}` : base; };
 
 type SortField = "completedAt" | "area" | "holdColor" | "officialGrade" | "estimatedGrade" | "holdType";
@@ -59,8 +60,8 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
     if (f.holdColor) list = list.filter((e) => dataOf(e).holdColor === f.holdColor);
     if (f.tag) list = list.filter((e) => e.topTags.some((t) => t.name === f.tag));
     if (f.area) list = list.filter((e) => dataOf(e).wallSection === f.area);
-    if (f.from) list = list.filter((e) => localDay(e.completedAt) >= f.from);
-    if (f.to) list = list.filter((e) => localDay(e.completedAt) <= f.to);
+    if (f.from) list = list.filter((e) => new Date(e.completedAt).getTime() >= new Date(f.from).getTime());
+    if (f.to) list = list.filter((e) => new Date(e.completedAt).getTime() <= new Date(f.to).getTime());
     const val = (e: LogEntry): string | number => {
       const d = dataOf(e);
       switch (sort.field) {
@@ -115,8 +116,10 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
               <select aria-label="Color" value={f.holdColor} onChange={(e) => setF({ ...f, holdColor: e.target.value })}><option value="">Any {discipline === "rope" ? "Tape" : "Hold"} Color</option>{HOLD_COLORS.map((c: string) => <option key={c}>{c}</option>)}</select>
               <select aria-label="Style" value={f.tag} onChange={(e) => setF({ ...f, tag: e.target.value })}><option value="">Any Style</option>{tagNames.map((t) => <option key={t}>{t}</option>)}</select>
               <select aria-label="Area" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })}><option value="">Any Area</option>{(areasFor(discipline) as { id: string; name: string }[]).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-              <label className="date-filter">From <input type="date" value={f.from} max={f.to} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
-              <label className="date-filter">To <input type="date" value={f.to} min={f.from} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+              <DateTimePicker label="From" value={f.from ? dayjs(f.from) : null} maxDateTime={f.to ? dayjs(f.to) : undefined}
+                onChange={(v) => setF({ ...f, from: v?.isValid() ? v.toISOString() : "" })} slotProps={{ textField: { size: "small" }, actionBar: { actions: ["clear", "accept"] } }} />
+              <DateTimePicker label="To" value={f.to ? dayjs(f.to) : null} minDateTime={f.from ? dayjs(f.from) : undefined}
+                onChange={(v) => setF({ ...f, to: v?.isValid() ? v.toISOString() : "" })} slotProps={{ textField: { size: "small" }, actionBar: { actions: ["clear", "accept"] } }} />
               <Button size="sm" variant="ghost" label="Clear" onClick={() => setF(EMPTY)} />
             </div>
             <section className={`list-box log-table ${expanded ? "expanded" : ""}`}>

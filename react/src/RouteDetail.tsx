@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
@@ -15,7 +15,9 @@ import { addedAgo } from "@legacy/utils.js";
 import { api, mediaUrl, type Route } from "./api";
 import { RadarChart } from "./charts";
 import { useSession } from "./session";
-import { Chip, ColorChips, GradeSelect } from "./ui";
+import { Chip, ColorChips, GradePick } from "./ui";
+import { Px } from "./Px";
+import { usePlaySendCounter } from "./SendCounter";
 
 // Port of js/views/routeDetail.js: grades, tags, send, who sent it, gallery, project star, adjust and delete.
 // Grade picks save at once (the legacy drawer holds them until it closes, to avoid refreshing under the thumb).
@@ -37,8 +39,13 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
   const [msg, setMsg] = useState("");
   const [tagPick, setTagPick] = useState("");
   const [tagNew, setTagNew] = useState("");
+  const [armed, setArmed] = useState(false); // Log Send tapped once: the button now says "Send it"
+  const [flash, setFlash] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const vidRef = useRef<HTMLInputElement>(null);
+  const playCounter = usePlaySendCounter();
 
-  useEffect(() => { setPanel("none"); setSentClicks(0); setMsg(""); setTagPick(""); setTagNew(""); }, [routeId]);
+  useEffect(() => { setPanel("none"); setSentClicks(0); setMsg(""); setTagPick(""); setTagNew(""); setArmed(false); setFlash(false); }, [routeId]);
 
   const d = q.data, r = d?.route;
   const discipline = r ? disciplineOf(r) : "boulder";
@@ -68,10 +75,25 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
     setTagPick(""); setTagNew("");
     qc.invalidateQueries({ queryKey: ["tags"] });
   }
-  async function logSend(flash: boolean) {
+  // Two steps: Log Send arms it ("Send it"), Send it logs, closes the drawer and plays the counter.
+  async function sendIt() {
     if (d!.mySends > 0 && !flash) { setSentClicks((n) => n + 1); return; }
-    await run(() => api.logSend(r!.id, flash));
-    qc.invalidateQueries({ queryKey: ["log", user.id] });
+    if (!armed) { setArmed(true); return; }
+    try {
+      await api.logSend(r!.id, flash);
+      qc.invalidateQueries({ queryKey: ["log", user.id] });
+      qc.invalidateQueries({ queryKey: ["stats", user.id] });
+      onChanged();
+      close();
+      playCounter(user.id);
+    } catch (e) { setMsg((e as Error).message); }
+  }
+  async function addMedia(file: File | undefined) {
+    if (!file) return;
+    setUploading(true); setMsg("Uploading…");
+    try { await api.uploadMedia(r!.id, file); setMsg("Added to the gallery"); mediaQ.refetch(); setPanel("gallery"); }
+    catch (e) { setMsg((e as Error).message); }
+    finally { setUploading(false); }
   }
 
   return (
@@ -80,12 +102,17 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
         <VStack gap={3}>
           {rope && r.routeTitle && <Text color="secondary">{r.routeTitle}{r.setterInitials ? ` by ${r.setterInitials}` : ""}</Text>}
           <HStack gap={2} align="center" justify="between">
-            <Heading level={2}>{routeLabel(r)}</Heading>
-            <HStack gap={1} align="center">
-              <Text color="secondary">{addedAgo(r.createdAt)}</Text>
-              {!r.active && <span className="badge-soft">Retired</span>}
-              <button type="button" className={`project-btn ${isProject ? "on" : ""}`} aria-pressed={isProject} aria-label="Mark as a project" onClick={toggleProject}>★ Project</button>
-            </HStack>
+            <div>
+              <Heading level={2}>{routeLabel(r)}</Heading>
+              <Text color="secondary">{addedAgo(r.createdAt)}{!r.active && " · Retired"}</Text>
+            </div>
+            <div className="drawer-tools">
+              <button type="button" className={`mini-btn ${isProject ? "starred" : ""}`} aria-pressed={isProject} aria-label="Mark as a project" title="Project" onClick={toggleProject}><Px name="star" /></button>
+              <input ref={vidRef} type="file" accept="video/*,image/*" hidden onChange={(e) => { addMedia(e.target.files?.[0]); e.target.value = ""; }} />
+              <button type="button" className="mini-btn" aria-label="Add a video" title="Add a video" disabled={uploading} onClick={() => vidRef.current?.click()}><Px name="video" /></button>
+              <button type="button" className={`mini-btn ${panel === "gallery" ? "on" : ""}`} aria-label={`Gallery${mediaQ.data?.length ? ` (${mediaQ.data.length})` : ""}`} title="Gallery" onClick={() => setPanel(panel === "gallery" ? "none" : "gallery")}><Px name="gallery" /></button>
+              <button type="button" className={`mini-btn ${panel === "adjust" ? "on" : ""}`} aria-label="Adjust route" title="Adjust" onClick={() => setPanel(panel === "adjust" ? "none" : "adjust")}><Px name="wrench" /></button>
+            </div>
           </HStack>
           {msg && <Text color="secondary" role="alert">{msg}</Text>}
 
@@ -107,10 +134,10 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
 
           <div className="grade-controls">
             <label><Text type="label">Official grade</Text>
-              <GradeSelect discipline={discipline} value={r.officialGrade} none="Ungraded" label="Official grade" onChange={(g) => run(() => api.updateRoute(r.id, { officialGrade: g }))} />
+              <GradePick discipline={discipline} value={r.officialGrade} none="Ungraded" title="Official grade" onChange={(g) => run(() => api.updateRoute(r.id, { officialGrade: g }))} />
             </label>
             <label><Text type="label">Your estimate</Text>
-              <GradeSelect discipline={discipline} value={d.myEstimate} none="Select grade" label="Your grade estimate" onChange={(g) => g !== null && run(() => api.estimate(r.id, g))} />
+              <GradePick discipline={discipline} value={d.myEstimate} placeholder="Select grade" title="Your estimate" onChange={(g) => g !== null && run(() => api.estimate(r.id, g))} />
             </label>
           </div>
 
@@ -129,10 +156,12 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
             <Button size="sm" variant="secondary" label="Add" onClick={addTag} />
           </div>
 
-          <HStack gap={2}>
-            <Button variant={d.mySends > 0 ? "secondary" : "primary"} label={d.mySends > 0 ? "SENT!" : "Log Send"} isDisabled={!r.active} onClick={() => logSend(false)} />
-            <Button variant="secondary" label="Flash" isDisabled={!r.active} onClick={() => logSend(true)} />
-          </HStack>
+          <div className="log-row-big">
+            <button type="button" className={`flash-toggle ${flash ? "on" : ""}`} aria-pressed={flash} aria-label="Flash" title="Flash" onClick={() => setFlash(!flash)}><Px name="flash" size={26} /></button>
+            <button type="button" className={`log-big ${d.mySends > 0 && !flash ? "done" : ""}`} disabled={!r.active} onClick={sendIt}>
+              {d.mySends > 0 && !flash ? "SENT!" : armed ? "Send it" : "Log Send"}
+            </button>
+          </div>
           {sentClicks >= 3 && <Text color="secondary">You can delete sends in the climbing log.</Text>}
 
           <Heading level={3}>Climbers who've sent this</Heading>
@@ -140,13 +169,9 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
             ? <div className="chip-row">{senders.map((s) => <span key={s.id} className="chip static" style={s.accentColor ? { background: s.accentColor, color: "#fff" } : undefined}>{s.name}</span>)}</div>
             : <Text color="secondary">No one has sent this yet.</Text>}
 
-          <HStack gap={2}>
-            <Button size="sm" variant="secondary" label={`Gallery${mediaQ.data?.length ? ` (${mediaQ.data.length})` : ""}`} onClick={() => setPanel(panel === "gallery" ? "none" : "gallery")} />
-            <Button size="sm" variant="secondary" label="Adjust" onClick={() => setPanel(panel === "adjust" ? "none" : "adjust")} />
-          </HStack>
           {panel === "gallery" && (
             <div className="gallery">
-              {!mediaQ.data?.length && <Text color="secondary">No photos or videos yet. (Uploading is still on the main site.)</Text>}
+              {!mediaQ.data?.length && <Text color="secondary">No photos or videos yet. Use the video button above to add one.</Text>}
               {mediaQ.data?.map((m) => m.type === "video"
                 ? <video key={m.id} src={mediaUrl(m.url)} poster={m.posterUrl ? mediaUrl(m.posterUrl) : undefined} controls playsInline preload="metadata" />
                 : <img key={m.id} src={mediaUrl(m.url)} alt="" loading="lazy" />)}
