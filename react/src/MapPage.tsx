@@ -2,25 +2,28 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@astryxdesign/core/Button";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
 import {
-  MAGMA_11, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, aspectRatioFor, sectionsFor, sectionPolygons, maxGradeFor,
-  disciplineOf, gradeScaleLabel, formatRopeGrade, formatEstimate, routeLabel, findWallSectionAt, mapOf, CAVE_ID,
+  HOLD_COLOR_HEX, HOLD_COLOR_TEXT, aspectRatioFor, sectionsFor, sectionPolygons,
+  disciplineOf, routeLabel, findWallSectionAt, mapOf, CAVE_ID,
 } from "@legacy/data/constants.js";
 import { polygonCentroid, polygonBounds, clamp } from "@legacy/utils.js";
 import { api, type Route } from "./api";
+import { AddRouteSheet, type Placement } from "./AddRouteSheet";
+import { FilterSheet } from "./FilterSheet";
+import { defaultFilters, filtersActive, routeMatches, type Discipline, type Filters } from "./filters";
+import { gradeLabel, markerLook, type Heat } from "./look";
+import { RouteDetail } from "./RouteDetail";
+import { RouteList } from "./RouteList";
 import { useSession } from "./session";
+import { DisciplineToggle } from "./ui";
 
-// Port of js/views/gymMap.js (map slice). Same model: a fixed 1000px-wide canvas whose zones and markers are
+// Port of js/views/gymMap.js. Same model: a fixed 1000px-wide canvas whose zones and markers are
 // 0-100 percentages, moved by one CSS transform (pan, zoom, quarter-turn rotation) set straight on the DOM so a
-// drag never re-renders React.
+// drag never re-renders React. Also here: filters, heatmaps, list view, Random Climb and add-route placement.
+// Not ported: gym stats, news, and the admin-only MOVE / RESET tools.
 
-type Discipline = "boulder" | "rope";
-type Heat = null | "completed" | "difficulty";
 interface Section {
   id: string; name: string; points: number[][]; boulder?: boolean; labelDirs?: Record<number, number[]>;
   labelAt?: number[]; labelAlign?: string; labelWrap?: boolean; labelSmall?: boolean; hideLabel?: boolean; labelPlacement?: string;
@@ -30,44 +33,12 @@ const W = 1000;
 const ROPE_K = 1000 / 520; // rope markers/names are scaled up to match the 1000px base (see .rope-map in app.css)
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 3.5;
-const HEAT_NO_DATA = "#6b6f76";
 const DISC_KEY = "matchbook_beta_discipline";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const heightFor = (d: Discipline) => Math.round(W / aspectRatioFor(d));
 const maxScaleFor = (d: Discipline) => (d === "rope" ? MAX_SCALE / ROPE_K : MAX_SCALE);
 const toPoints = (pts: number[][]) => pts.map(([x, y]) => `${x},${y}`).join(" ");
-
-function magma(valueIndex: number) {
-  const idx = clamp(Math.round(10 - valueIndex), 0, 10);
-  return { bg: MAGMA_11[idx] as string, isDark: idx < 9 };
-}
-
-// The grade as drawn on a marker: official, else the community estimate with a "?", else "?".
-function gradeLabel(r: Route) {
-  const rope = disciplineOf(r) === "rope";
-  return r.officialGrade !== null ? gradeScaleLabel(r.officialGrade, disciplineOf(r))
-    : r.communityGrade != null ? (rope ? `${formatRopeGrade(Math.round(r.communityGrade))}?` : `${r.communityGrade.toFixed(1)}?`)
-    : "?";
-}
-
-function markerLook(r: Route, heat: Heat) {
-  const rope = disciplineOf(r) === "rope";
-  let bg: string = HOLD_COLOR_HEX[r.holdColor as keyof typeof HOLD_COLOR_HEX];
-  let label = gradeLabel(r);
-  let color: string | undefined;
-  let hold: string | undefined = r.holdColor;
-  if (heat === "completed") {
-    const { bg: b, isDark } = magma((r.finishes || 0) / 3);
-    bg = b; label = String(r.finishes || 0); color = isDark ? "#fff" : "#1b1d21"; hold = undefined;
-  } else if (heat === "difficulty") {
-    const v = r.officialGrade !== null ? r.officialGrade : r.communityGrade;
-    const max = maxGradeFor(rope ? "rope" : "boulder");
-    if (v === null || v === undefined) { bg = HEAT_NO_DATA; color = "#fff"; }
-    else { const { bg: b, isDark } = magma((clamp(v, 0, max) * 10) / max); bg = b; color = isDark ? "#fff" : "#1b1d21"; }
-    hold = undefined;
-  }
-  return { bg, label, color, hold };
-}
 
 function labelDir(s: Section, ox: number, oy: number, k: number): [number, number] {
   const set = k ? s.labelDirs?.[k] : undefined;
@@ -88,7 +59,15 @@ export function MapPage() {
   const [heat, setHeat] = useState<Heat>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerId, setDrawerId] = useState<string | null>(null);
-  const [flashMsg, setFlashMsg] = useState("");
+  const [toast, setToast] = useState("");
+  const [viewMode, setViewMode] = useState<"map" | "list">("map");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filtersBy, setFiltersBy] = useState<Record<Discipline, Filters>>({ boulder: defaultFilters("boulder"), rope: defaultFilters("rope") });
+  const [placing, setPlacing] = useState(false);
+  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [newId, setNewId] = useState<string | null>(null); // yellow-ringed until any marker is tapped
+  const [litId, setLitId] = useState<string | null>(null); // Random Climb's flashing marker
+  const [randomRunning, setRandomRunning] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -103,19 +82,25 @@ export function MapPage() {
   selectedRef.current = selectedId;
   zoomedRef.current = zoomed;
 
+  const filters = filtersBy[discipline];
   const sections = useMemo(() => sectionsFor(discipline) as unknown as Section[], [discipline]);
 
   const routesQ = useQuery({ queryKey: ["routes", gymId], queryFn: () => api.routes(gymId), refetchInterval: 12000 });
   const logQ = useQuery({ queryKey: ["log", user.id], queryFn: () => api.log(user.id) });
+  const tagsQ = useQuery({ queryKey: ["tags"], queryFn: api.tags });
+  const gymsQ = useQuery({ queryKey: ["gyms"], queryFn: api.gyms });
   const completed = useMemo(() => new Set((logQ.data || []).map((e) => e.routeId)), [logQ.data]);
+  const flashed = useMemo(() => new Set((logQ.data || []).filter((e) => e.flash).map((e) => e.routeId)), [logQ.data]);
+  const tagNames = useMemo(() => new Map((tagsQ.data || []).map((t) => [t.id, t.name])), [tagsQ.data]);
+  const resets = gymsQ.data?.find((g) => g.id === gymId)?.resets || {};
 
-  // Routes drawn on this floor plan; the Cave's problems only show once the Cave is open.
-  const visible = useMemo(() => (routesQ.data || []).filter((r) => {
-    if (mapOf(r) !== discipline) return false;
+  // This floor plan's routes after the filters (the Cave's problems are drawn only once the Cave is open).
+  const matching = useMemo(() => (routesQ.data || []).filter((r) => mapOf(r) === discipline && routeMatches(filters, discipline, r, completed)), [routesQ.data, discipline, filters, completed]);
+  const visible = useMemo(() => matching.filter((r) => {
     const sid = findWallSectionAt(r.mapX, r.mapY, discipline);
     if (sid === CAVE_ID) return zoomed === CAVE_ID;
     return discipline === "rope" || !!sid;
-  }), [routesQ.data, discipline, zoomed]);
+  }), [matching, discipline, zoomed]);
 
   // Same order as the legacy list: areas as listed, then left to right.
   const order = useMemo(() => {
@@ -124,6 +109,7 @@ export function MapPage() {
   }, [visible, sections, discipline]);
 
   const selected = useMemo(() => visible.find((r) => r.id === selectedId) || null, [visible, selectedId]);
+  const say = (m: string, ms = 1800) => { setToast(m); setTimeout(() => setToast(""), ms); };
 
   // ---------- view transform (set on the DOM directly) ----------
   const placePreview = useCallback(() => {
@@ -162,11 +148,18 @@ export function MapPage() {
     setTimeout(() => c?.classList.remove("animating"), 400);
   }, [placePreview]);
 
+  // Map -> screen turn by k quarter turns about the canvas centre, and back (used to place a new route).
   const turnPoint = (x: number, y: number, k = view.current.rot): [number, number] => {
     const H = dims.current.H;
     let dx = x - W / 2, dy = y - H / 2;
     for (let i = ((k % 4) + 4) % 4; i > 0; i--) [dx, dy] = [-dy, dx];
     return [W / 2 + dx, H / 2 + dy];
+  };
+  const clientToMap = (cx: number, cy: number): [number, number] => {
+    const rect = viewportRef.current!.getBoundingClientRect(), v = view.current, H = dims.current.H;
+    let dx = (cx - rect.left - v.tx) / v.scale - W / 2, dy = (cy - rect.top - v.ty) / v.scale - H / 2;
+    for (let i = ((v.rot % 4) + 4) % 4; i > 0; i--) [dx, dy] = [dy, -dx];
+    return [((W / 2 + dx) / W) * 100, ((H / 2 + dy) / H) * 100];
   };
 
   const fitToBounds = useCallback((box: { minX: number; maxX: number; minY: number; maxY: number }) => {
@@ -204,7 +197,7 @@ export function MapPage() {
 
   // Fit when the discipline changes and whenever the viewport (re)sizes while looking at the whole map.
   useLayoutEffect(() => {
-    setZoomed(null); setSelectedId(null);
+    setZoomed(null); setSelectedId(null); setPlacing(false);
     fitToScreen();
   }, [discipline, fitToScreen]);
   useEffect(() => {
@@ -226,8 +219,12 @@ export function MapPage() {
     const target = mapOf(r) as Discipline;
     if (target !== discipline) { localStorage.setItem(DISC_KEY, target); setDisciplineState(target); }
     const sid = findWallSectionAt(r.mapX, r.mapY, target);
+    setViewMode("map");
     setTimeout(() => { if (sid) zoomTo(sid); setSelectedId(r.id); }, 50);
   }, [focusId, routesQ.data, discipline, zoomTo]);
+
+  // Back on the map after the list: the canvas was hidden, so re-fit.
+  useEffect(() => { if (viewMode === "map") requestAnimationFrame(() => { if (!zoomedRef.current) fitToScreen(); else apply(); }); }, [viewMode, fitToScreen, apply]);
 
   // ---------- pan / zoom / pinch ----------
   useEffect(() => {
@@ -309,6 +306,7 @@ export function MapPage() {
     localStorage.setItem(DISC_KEY, d);
     setDisciplineState(d);
   };
+  const setFilters = (f: Filters) => setFiltersBy((all) => ({ ...all, [discipline]: f }));
   const zoomBy = (factor: number) => {
     const rect = viewportRef.current!.getBoundingClientRect();
     animate(() => (viewportRef.current as any)._zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor));
@@ -318,6 +316,7 @@ export function MapPage() {
     setRot(view.current.rot);
     if (zoomed) zoomTo(zoomed); else animate(fitToScreen);
   };
+  const select = (r: Route) => { setNewId(null); setSelectedId(r.id); };
   const step = (dir: number) => {
     const i = order.findIndex((r) => r.id === selectedId);
     if (i < 0 || order.length < 2) return;
@@ -330,49 +329,85 @@ export function MapPage() {
   const logSend = async (r: Route, flash: boolean) => {
     try {
       await api.logSend(r.id, flash);
-      setFlashMsg(flash ? "Flash logged" : "Send logged");
-      setTimeout(() => setFlashMsg(""), 1800);
+      say(flash ? "Flash logged" : "Send logged");
       refresh();
-    } catch (err) { setFlashMsg((err as Error).message); setTimeout(() => setFlashMsg(""), 2500); }
+    } catch (err) { say((err as Error).message, 2500); }
   };
+
+  // Random Climb: flashes through random markers, slowing down as it lands, then opens the winner's card.
+  async function randomClimb() {
+    if (randomRunning) return;
+    const pool = matching.filter((r) => findWallSectionAt(r.mapX, r.mapY, discipline) !== CAVE_ID);
+    if (!pool.length) { say("No routes to pick from"); return; }
+    setRandomRunning(true); setPlacing(false); setSelectedId(null); setViewMode("map");
+    if (zoomed) { setZoomed(null); animate(fitToScreen); }
+    const winner = pool[Math.floor(Math.random() * pool.length)];
+    let cur: Route | null = null;
+    const STEPS = 20;
+    for (let i = 0; i < STEPS; i++) {
+      let next = i === STEPS - 1 ? winner : pool[Math.floor(Math.random() * pool.length)];
+      if (next === cur && pool.length > 1) next = pool[(pool.indexOf(next) + 1) % pool.length]; // always visibly change
+      cur = next;
+      setLitId(next.id);
+      await sleep(40 + i * i * 0.35); // ~40ms at first, easing out to ~170ms
+    }
+    await sleep(600);
+    setLitId(null); setRandomRunning(false);
+    const sid = findWallSectionAt(winner.mapX, winner.mapY, discipline);
+    setSelectedId(winner.id);
+    if (sid) zoomTo(sid);
+  }
+
+  // Add Route: tap the wall where the route starts, then fill in the form.
+  function place(e: React.MouseEvent) {
+    const [mx, my] = clientToMap(e.clientX, e.clientY).map((n) => clamp(n, 0, 100)) as [number, number];
+    const sid = findWallSectionAt(mx, my, discipline) as string | null;
+    if (!sid) { say(sections.length === 1 ? "Tap on a wall to place a route" : "Tap inside a wall section to place a route", 2200); return; }
+    const sec = sections.find((s) => s.id === sid);
+    setPlacement({ mapX: mx, mapY: my, wallSection: sid, discipline: sec?.boulder ? "boulder" : discipline, areaName: sec?.name || "the gym floor plan" }); // the Cave is bouldering
+  }
 
   const k = ((rot % 4) + 4) % 4;
   const H = heightFor(discipline);
   const dim = (id: string | null) => (zoomed && id !== zoomed ? "dimmed" : "");
+  const filtered = filtersActive(filters, discipline);
+  const hint = placing ? "Tap the wall where the route starts to place it"
+    : heat ? (heat === "completed" ? "Color shows total completions · pale = fewest, dark = most" : "Color shows difficulty · pale = easiest, dark = hardest") : "";
 
   return (
     <div className="map-page">
       <div className="map-topbar">
-        <div className="seg" role="group" aria-label="Climbing type">
-          {(["boulder", "rope"] as Discipline[]).map((d) => (
-            <button key={d} type="button" className={d === discipline ? "active" : ""} aria-pressed={d === discipline} onClick={() => setDiscipline(d)}>
-              {d === "boulder" ? "Bouldering" : "Rope"}
-            </button>
-          ))}
-        </div>
-        <span className="count">{routesQ.isLoading ? "Loading…" : routesQ.isError ? "Couldn't load routes" : `${visible.length} routes`}</span>
+        <DisciplineToggle value={discipline} onChange={setDiscipline} />
+        <span className="count">{routesQ.isLoading ? "Loading…" : routesQ.isError ? "Couldn't load routes" : `${matching.length} routes`}</span>
         <span className="spacer" />
+        <button type="button" className="heat" aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}>{viewMode === "map" ? "☰" : "▦"}</button>
+        <button type="button" className={`heat ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" onClick={() => setFilterOpen(true)}>⚲</button>
         <button type="button" className={`heat ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" onClick={() => setHeat(heat === "completed" ? null : "completed")}>✓</button>
         <button type="button" className={`heat ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}>{discipline === "rope" ? "5." : "V"}</button>
+        <Button size="sm" variant="secondary" label="Random" isDisabled={randomRunning} onClick={randomClimb} />
+        {filtered && <Button size="sm" variant="ghost" label="Clear filters" onClick={() => setFilters(defaultFilters(discipline))} />}
       </div>
 
       <div
-        className="map-viewport"
+        className={`map-viewport ${viewMode === "list" ? "hidden" : ""} ${placing ? "placing" : ""}`}
         ref={viewportRef}
         onClick={(e) => {
-          if (panMoved.current || (e.target as HTMLElement).closest(".wall-zone, .route-marker, .route-preview, button")) return;
+          if (panMoved.current) return;
+          const t = e.target as HTMLElement;
+          if (placing) { if (!t.closest(".route-marker, button")) place(e); return; }
+          if (t.closest(".wall-zone, .route-marker, .route-preview, button")) return;
           setSelectedId(null);
           backToFull();
         }}
       >
-        <div ref={canvasRef} className={`map-canvas ${discipline === "rope" ? "rope-map" : ""}`} style={{ width: W, height: H }}>
+        <div ref={canvasRef} className={`map-canvas ${discipline === "rope" ? "rope-map" : ""} ${randomRunning ? "randomizing" : ""}`} style={{ width: W, height: H }}>
           <svg className="floor-plan" viewBox="0 0 100 100" preserveAspectRatio="none">
             {sections.map((s) => (sectionPolygons(s) as number[][][]).map((poly, i) => (
               <polygon
                 key={`${s.id}-${i}`}
                 className={`wall-zone ${s.boulder ? "cave" : ""} ${dim(s.id)}`}
                 points={toPoints(poly)}
-                onClick={() => { if (panMoved.current) return; setSelectedId(null); if (zoomed !== s.id) zoomTo(s.id); }}
+                onClick={() => { if (panMoved.current || placing) return; setSelectedId(null); if (zoomed !== s.id) zoomTo(s.id); }}
               />
             )))}
           </svg>
@@ -406,15 +441,15 @@ export function MapPage() {
             return (
               <div
                 key={r.id}
-                className={`route-marker ${rope ? "rope" : ""} ${done ? "completed" : ""} ${r.id === selectedId ? "selected" : ""} ${dim(findWallSectionAt(r.mapX, r.mapY, discipline))}`}
+                className={`route-marker ${rope ? "rope" : ""} ${done ? "completed" : ""} ${r.id === selectedId ? "selected" : ""} ${r.id === litId ? "lit" : ""} ${r.id === newId ? "new" : ""} ${dim(findWallSectionAt(r.mapX, r.mapY, discipline))}`}
                 style={{ left: `${r.mapX}%`, top: `${r.mapY}%`, background: look.bg, color: look.color }}
                 data-route-id={r.id}
                 data-hold={look.hold}
                 role="button"
                 tabIndex={0}
                 aria-label={`${routeLabel(r)}, ${r.holdType}, ${done ? "completed" : "not yet completed"}`}
-                onClick={() => { if (!panMoved.current) setSelectedId(r.id); }}
-                onKeyDown={(e) => { if (e.key === "Enter") setSelectedId(r.id); }}
+                onClick={() => { if (!panMoved.current && !placing && !randomRunning) select(r); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && !placing && !randomRunning) select(r); }}
               >
                 <span className="marker-grade">{look.label}</span>
               </div>
@@ -429,9 +464,10 @@ export function MapPage() {
           <button type="button" aria-label="Rotate map 90 degrees" onClick={rotate}>⟳</button>
         </div>
 
-        {heat && <div className="map-hint">{heat === "completed" ? "Color shows total completions · pale = fewest, dark = most" : "Color shows difficulty · pale = easiest, dark = hardest"}</div>}
+        <button type="button" className={`add-route-btn ${placing ? "cancel" : ""}`} onClick={() => { setPlacing(!placing); setSelectedId(null); }}>{placing ? "Cancel" : "+ Add Route"}</button>
+        {hint && <div className="map-hint">{hint}</div>}
 
-        {selected && (
+        {selected && !placing && (
           <div className="route-preview" ref={previewRef}>
             <button type="button" className="grade-badge" style={{ background: HOLD_COLOR_HEX[selected.holdColor as keyof typeof HOLD_COLOR_HEX], color: HOLD_COLOR_TEXT[selected.holdColor as keyof typeof HOLD_COLOR_TEXT] }} aria-label="Open route details" onClick={() => setDrawerId(selected.id)}>
               <strong>{gradeLabel(selected)}</strong>
@@ -448,57 +484,30 @@ export function MapPage() {
                 <Button size="sm" variant="ghost" label="Close" onClick={() => setSelectedId(null)} />
               </HStack>
             </VStack>
-            {flashMsg && <span className="preview-msg">{flashMsg}</span>}
           </div>
         )}
       </div>
 
-      <RouteSheet routeId={drawerId} onClose={() => setDrawerId(null)} onChanged={refresh} onLog={logSend} />
-    </div>
-  );
-}
-
-function RouteSheet({ routeId, onClose, onChanged, onLog }: { routeId: string | null; onClose: () => void; onChanged: () => void; onLog: (r: Route, flash: boolean) => void }) {
-  const detail = useQuery({ queryKey: ["route", routeId], queryFn: () => api.routeDetail(routeId!), enabled: !!routeId });
-  const d = detail.data;
-  const r = d?.route;
-  const rope = r ? disciplineOf(r) === "rope" : false;
-  const max = maxGradeFor(rope ? "rope" : "boulder");
-  const [vote, setVote] = useState<string>("");
-
-  useEffect(() => { setVote(d?.myEstimate != null ? String(d.myEstimate) : ""); }, [d?.myEstimate, routeId]);
-
-  return (
-    <BottomSheet isOpen={!!routeId} onOpenChange={(o) => { if (!o) { onClose(); onChanged(); } }} label="Route details" padding={4}>
-      {!r ? <Text color="secondary">Loading…</Text> : (
-        <VStack gap={3}>
-          <Heading level={2}>{routeLabel(r)}</Heading>
-          <Text color="secondary">
-            {r.holdType} · Community estimate: {formatEstimate(d!.communityGrade, rope ? "rope" : "boulder")} · {d!.finishes} finishes · you've sent it {d!.mySends}×
-          </Text>
-          {!!d!.tagDetails?.length && <Text>Tags: {d!.tagDetails.map((t) => t.name).join(", ")}</Text>}
-          <label className="vote">
-            <Text type="label">Your grade vote</Text>
-            <select
-              value={vote}
-              onChange={async (e) => {
-                setVote(e.target.value);
-                if (e.target.value === "") return;
-                await api.estimate(r.id, Number(e.target.value));
-                detail.refetch();
-                onChanged();
-              }}
-            >
-              <option value="">Not voted</option>
-              {Array.from({ length: max + 1 }, (_, g) => <option key={g} value={g}>{gradeScaleLabel(g, rope ? "rope" : "boulder")}</option>)}
-            </select>
-          </label>
-          <HStack gap={2}>
-            <Button variant="primary" label="Log Send" onClick={async () => { await onLog(r, false); detail.refetch(); }} />
-            <Button variant="secondary" label="Flash" onClick={async () => { await onLog(r, true); detail.refetch(); }} />
-          </HStack>
-        </VStack>
+      {viewMode === "list" && (
+        <div className="route-list-view">
+          <RouteList
+            key={discipline}
+            sections={sections} routes={matching} discipline={discipline} heat={heat}
+            resets={resets} completed={completed} flashed={flashed} tagNames={tagNames}
+            onOpen={setDrawerId} onChanged={refresh} onLog={logSend} onError={(m) => say(m, 2500)}
+          />
+        </div>
       )}
-    </BottomSheet>
+
+      {toast && <div className="toast" role="status">{toast}</div>}
+
+      <FilterSheet isOpen={filterOpen} onClose={() => setFilterOpen(false)} discipline={discipline} filters={filters} onChange={setFilters} tags={tagsQ.data || []} />
+      <AddRouteSheet
+        placement={placement} gymId={gymId} tags={tagsQ.data || []}
+        onClose={() => { setPlacement(null); setPlacing(false); }}
+        onCreated={(r) => { setPlacement(null); setPlacing(false); setNewId(r.id); say("Route added to the gym"); refresh(); qc.invalidateQueries({ queryKey: ["tags"] }); }}
+      />
+      <RouteDetail routeId={drawerId} onClose={() => setDrawerId(null)} onChanged={refresh} />
+    </div>
   );
 }

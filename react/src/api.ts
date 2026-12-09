@@ -30,21 +30,28 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export interface User { id: string; name: string; email?: string; [k: string]: unknown }
 export interface Session { user: User; gymId: string }
 export interface Gym { id: string; name: string; resets?: Record<string, string>; [k: string]: unknown }
+export interface Tag { id: string; name: string }
+export interface Sender { id: string; name: string; accentColor?: string }
+export interface Media { id: string; type: "photo" | "video"; url: string; posterUrl?: string; uploadedByName?: string }
 export interface Route {
-  id: string; gymId: string; discipline?: "boulder" | "rope"; wallSection: string | null;
+  id: string; gymId: string; discipline?: "boulder" | "rope"; wallSection: string | null; setterInitials?: string;
   mapX: number; mapY: number; holdColor: string; holdType: string; holdTypes?: string[];
   officialGrade: number | null; communityGrade: number | null; finishes: number; mediaCount: number;
   tags: string[]; climbTypes?: string[]; routeTitle?: string; active: boolean; createdAt?: string;
 }
 export interface LogEntry {
   id: string; routeId: string; flash?: boolean; completedAt: string;
-  route: Route | null; snapshot?: Partial<Route> | null; estimatedGrade: number | null;
+  route: Route | null; snapshot?: Partial<Route> | null; estimatedGrade: number | null; topTags: { name: string }[];
 }
-export interface DisciplineStats { totalClimbs: number; highestGrade: number | null; gradeDistribution: number[]; favoriteHoldTypeCalculated: string | null; favoriteStyleCalculated: string | null }
+export interface DisciplineStats {
+  totalClimbs: number; highestGrade: number | null; gradeDistribution: number[]; estGradeDistribution: number[];
+  areaDistribution: Record<string, number>; styleDistribution: { name: string; count: number }[];
+  favoriteHoldTypeCalculated: string | null; favoriteStyleCalculated: string | null;
+}
 export interface UserStats extends DisciplineStats { rope: DisciplineStats }
 export interface RouteDetail {
   route: Route; communityGrade: number | null; finishes: number; mySends: number; myEstimate: number | null;
-  senders?: unknown[]; tagDetails?: { id: string; name: string; votes?: number }[];
+  senders: Sender[]; tagDetails: { tagId: string; name: string }[]; gradeDistribution: number[];
 }
 
 export const api = {
@@ -73,4 +80,14 @@ export const api = {
   stats: (userId: string) => request<UserStats>("GET", `/api/users/${userId}/stats`),
   logSend: (routeId: string, flash: boolean) => request("POST", `/api/routes/${routeId}/log`, { flash }),
   estimate: (routeId: string, grade: number) => request("POST", `/api/routes/${routeId}/estimate`, { grade }),
+  tags: () => request<Tag[]>("GET", "/api/tags"),
+  addTag: (routeId: string, name: string) => request("POST", `/api/routes/${routeId}/tags`, { name }),
+  updateRoute: (id: string, patch: Record<string, unknown>) => request<Route>("PATCH", `/api/routes/${id}`, patch),
+  deleteRoute: (id: string, password: string) => request("DELETE", `/api/routes/${id}`, { password }),
+  createRoute: (payload: Record<string, unknown>) => request<Route>("POST", "/api/routes", payload),
+  media: (routeId: string) => request<Media[]>("GET", `/api/routes/${routeId}/media`),
+  me: (userId: string) => request<User & { projectIds?: string[] }>("GET", `/api/users/${userId}`),
+  setProjects: (userId: string, projectIds: string[]) => request("PATCH", `/api/users/${userId}`, { projectIds }),
+  friends: () => request<{ id: string }[]>("GET", "/api/friends"),
+  deleteLog: (logId: string) => request("DELETE", `/api/log/${logId}`),
 };

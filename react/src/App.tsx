@@ -9,7 +9,7 @@ import { Spinner } from "@astryxdesign/core/Spinner";
 import { Banner } from "@astryxdesign/core/Banner";
 import { api, type Session } from "./api";
 import { MapPage } from "./MapPage";
-import { LogPage, StatsPage } from "./Pages";
+import { LogPage } from "./LogPage";
 
 import { SessionCtx, type SessionValue } from "./session";
 
@@ -74,14 +74,13 @@ export function App() {
           <Routes>
             <Route path="/map/:routeId?" element={<MapPage />} />
             <Route path="/log" element={<LogPage />} />
-            <Route path="/stats" element={<StatsPage />} />
+            <Route path="/stats" element={<Navigate to="/log" replace />} />
             <Route path="*" element={<Navigate to="/map" replace />} />
           </Routes>
         </div>
         <nav className="bottom-nav" aria-label="Main">
           <NavLink to="/map">Map</NavLink>
           <NavLink to="/log">Log</NavLink>
-          <NavLink to="/stats">Stats</NavLink>
         </nav>
       </div>
     </SessionCtx.Provider>
