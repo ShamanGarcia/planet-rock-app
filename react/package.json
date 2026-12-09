@@ -1,0 +1,29 @@
+{
+  "name": "matchbook-react",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@astryxdesign/cli": "^0.7.22",
+    "@astryxdesign/core": "^0.7.22",
+    "@astryxdesign/theme-neutral": "^0.7.22",
+    "@stylexjs/stylex": "^0.19.2",
+    "@tanstack/react-query": "^5.108.7",
+    "chart.js": "^4.6.3",
+    "react": "^19.3.1",
+    "react-chartjs-2": "^6.0.0",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

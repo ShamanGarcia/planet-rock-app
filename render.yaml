@@ -17,3 +17,19 @@ services:
     domains:
       - thematchbook.org
       - www.thematchbook.org
+  # React test site: same backend (thematchbook.org), separate static site.
+  - type: web
+    name: matchbook-react
+    runtime: static
+    rootDir: react
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE
+        value: https://thematchbook.org
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    domains:
+      - beta.thematchbook.org
