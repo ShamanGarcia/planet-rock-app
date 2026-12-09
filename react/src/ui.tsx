@@ -4,12 +4,12 @@ import type { Discipline } from "./filters";
 
 // Small shared controls, styled in app.css (the same chip/segment look as the legacy app).
 
-export function DisciplineToggle({ value, onChange }: { value: Discipline; onChange: (d: Discipline) => void }) {
+export function DisciplineToggle({ value, onChange, centered }: { value: Discipline; onChange: (d: Discipline) => void; centered?: boolean }) {
   return (
-    <div className="seg" role="group" aria-label="Climbing type">
+    <div className={`seg disc ${centered ? "centered" : ""}`} role="group" aria-label="Climbing type">
       {(["boulder", "rope"] as Discipline[]).map((d) => (
         <button key={d} type="button" className={d === value ? "active" : ""} aria-pressed={d === value} onClick={() => onChange(d)}>
-          {d === "boulder" ? "Bouldering" : "Rope"}
+          {d === "boulder" ? "BOULDERING" : "ROPE"}
         </button>
       ))}
     </div>

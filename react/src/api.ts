@@ -99,6 +99,7 @@ export const api = {
     try { await request("POST", "/api/auth/logout"); } catch { /* token may already be gone */ }
     setToken(null);
   },
+  setGym: (gymId: string) => request("PATCH", "/api/session", { gymId }),
   gyms: () => request<Gym[]>("GET", "/api/gyms"),
   routes: (gymId: string) => request<Route[]>("GET", `/api/routes?gymId=${encodeURIComponent(gymId)}`),
   routeDetail: (id: string) => request<RouteDetail>("GET", `/api/routes/${id}/detail`),

@@ -8,11 +8,12 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Banner } from "@astryxdesign/core/Banner";
 import { useQuery } from "@tanstack/react-query";
-import { Group, Journal, Map as MapIcon, MediaVideo, User as UserIcon } from "iconoir-react";
 import { api, type Session, type User } from "./api";
 import { MapPage } from "./MapPage";
 import { LogPage } from "./LogPage";
 import { ProfilePage } from "./ProfilePage";
+import { Px } from "./Px";
+import { useSession } from "./session";
 import { SendCounterProvider } from "./SendCounter";
 import { ClipsPage } from "./ClipsPage";
 import { ChatPage, FriendLog, FriendProfile, friendKeys } from "./FriendsPage";
@@ -92,12 +93,24 @@ function SideNav({ hidden }: { hidden: string[] }) {
   );
   return (
     <nav className="side-nav" aria-label="Main">
-      {item("/map", "Map", <MapIcon width={26} height={26} />)}
-      {item("/log", "Log", <Journal width={26} height={26} />)}
-      {!hidden.includes("reel") && item("/reel", "Clips", <MediaVideo width={26} height={26} />)}
-      {showFriends && item("/friends", "Friends", <Group width={26} height={26} />, badge)}
-      {item("/profile", "Profile", <UserIcon width={26} height={26} />)}
+      {item("/map", "Map", <Px name="navMap" size={32} />)}
+      {item("/log", "Log", <Px name="navLog" size={32} />)}
+      {!hidden.includes("reel") && item("/reel", "Clips", <Px name="navClips" size={32} />)}
+      {showFriends && item("/friends", "Friends", <Px name="navFriends" size={32} />, badge)}
+      {item("/profile", "Profile", <Px name="navProfile" size={32} />)}
     </nav>
+  );
+}
+
+// Switches the gym everything else is scoped to (routes are keyed by gymId, so they refetch by themselves).
+function GymPicker() {
+  const { gymId, setGym } = useSession();
+  const gyms = useQuery({ queryKey: ["gyms"], queryFn: api.gyms });
+  if (!gyms.data || gyms.data.length < 1) return null;
+  return (
+    <select className="gym-select" aria-label="Select gym" value={gymId} onChange={(e) => setGym(e.target.value)}>
+      {gyms.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+    </select>
   );
 }
 
@@ -112,6 +125,7 @@ export function App() {
   const ctx: SessionValue = {
     ...session,
     logout: async () => { await api.logout(); setSession(null); },
+    setGym: async (id: string) => { await api.setGym(id); setSession((s) => (s ? { ...s, gymId: id } : s)); },
     setUser: (user: User) => setSession((s) => (s ? { ...s, user } : s)),
   };
   return (
@@ -123,6 +137,7 @@ export function App() {
         <header className="topbar">
           <strong>MATCHBOOK</strong>
           <span className="beta-tag">beta</span>
+          <GymPicker />
           <span className="spacer" />
           <Button size="sm" variant="ghost" label="Log out" onClick={ctx.logout} />
         </header>

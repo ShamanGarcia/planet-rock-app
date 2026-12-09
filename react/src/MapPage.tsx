@@ -415,12 +415,12 @@ export function MapPage() {
               <button type="button" className={`tool ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" title="Filters" onClick={() => setFilterOpen(true)}><Px name="filter" /></button>
               <button type="button" className={`tool ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" title="Completed climbs" onClick={() => setHeat(heat === "completed" ? null : "completed")}><Px name="check" /></button>
               <button type="button" className={`tool ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" title="Difficulty" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}><Px name="thermo" /></button>
-              <button type="button" className="tool" aria-label="Random climb" title="Random climb" disabled={randomRunning} onClick={randomClimb}><Px name="dice" /></button>
+              <button type="button" className="tool rainbow" aria-label="Random climb" title="Random climb" disabled={randomRunning} onClick={randomClimb}><Px name="dice" /></button>
             </div>
           )}
           <button type="button" className={`tool ${layersOpen ? "active" : ""}`} aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(!layersOpen)}><Px name="layer" /></button>
         </div>
-        <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title="List view" onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name="list" /></button>
+        <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title={viewMode === "map" ? "List view" : "Map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name={viewMode === "list" ? "mapPin" : "list"} /></button>
         <button type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}><Px name="news" />{unreadNews(user.id) > 0 && <span className="badge-dot">{unreadNews(user.id)}</span>}</button>
         {filtered && <Button size="sm" variant="ghost" label="Clear filters" onClick={() => setFilters(defaultFilters(discipline))} />}
       </div>
@@ -461,13 +461,14 @@ export function MapPage() {
               else if (s.labelPlacement === "bottom-right") { left = b.maxX - margin; top = b.maxY - margin; ox = -1; oy = -1; }
             }
             const [dx, dy] = labelDir(s, ox, oy, k);
+            const fresh = resets[s.id] && Date.now() - new Date(resets[s.id]).getTime() < 7 * 864e5; // reset in the last 7 days
             const text = s.labelAt && s.labelWrap ? s.name.split(" ").flatMap((w, i, a) => (i < a.length - 1 ? [w, <br key={i} />] : [w])) : s.name;
             return (
               <div
                 key={s.id}
                 className={`wall-label ${s.labelSmall ? "sm" : ""} ${s.boulder ? "cave" : ""} ${dim(s.id)}`}
                 style={{ left: `${left}%`, top: `${top}%`, textAlign: s.labelAt ? (s.labelAlign === "left" ? "right" : ((s.labelAlign as any) || "center")) : "center", ["--dx" as any]: dx, ["--dy" as any]: dy }}
-              >{text}</div>
+              >{fresh && <span className="new-set">New Set</span>}{text}</div>
             );
           })}
 

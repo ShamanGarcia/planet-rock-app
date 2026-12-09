@@ -101,7 +101,7 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
             {(["table", "stats"] as const).map((m) => <button key={m} type="button" className={m === mode ? "active" : ""} aria-pressed={m === mode} onClick={() => setMode(m)}>{m === "table" ? "Table" : "Stats"}</button>)}
           </div>
         </HStack>
-        <DisciplineToggle value={discipline} onChange={setDiscipline} />
+        <DisciplineToggle centered value={discipline} onChange={setDiscipline} />
         {msg && <Text color="secondary" role="status">{msg}</Text>}
         {logQ.isError && <Text color="secondary">Couldn't load your log.</Text>}
 
@@ -109,13 +109,13 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
           <>
             <div className="filters-bar">
               <select aria-label="Grade" value={f.officialGrade} onChange={(e) => setF({ ...f, officialGrade: e.target.value })}>
-                <option value="">Any Grade</option>
+                <option value="">Grade</option>
                 {Array.from({ length: maxGradeFor(discipline) + 1 }, (_, g) => <option key={g} value={g}>{gradeScaleLabel(g, discipline)}</option>)}
               </select>
-              <select aria-label="Hold type" value={f.holdType} onChange={(e) => setF({ ...f, holdType: e.target.value })}><option value="">Any Hold Type</option>{HOLD_TYPES.map((h: string) => <option key={h}>{h}</option>)}</select>
-              <select aria-label="Color" value={f.holdColor} onChange={(e) => setF({ ...f, holdColor: e.target.value })}><option value="">Any {discipline === "rope" ? "Tape" : "Hold"} Color</option>{HOLD_COLORS.map((c: string) => <option key={c}>{c}</option>)}</select>
-              <select aria-label="Style" value={f.tag} onChange={(e) => setF({ ...f, tag: e.target.value })}><option value="">Any Style</option>{tagNames.map((t) => <option key={t}>{t}</option>)}</select>
-              <select aria-label="Area" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })}><option value="">Any Area</option>{(areasFor(discipline) as { id: string; name: string }[]).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+              <select aria-label="Hold type" value={f.holdType} onChange={(e) => setF({ ...f, holdType: e.target.value })}><option value="">Hold Type</option>{HOLD_TYPES.map((h: string) => <option key={h}>{h}</option>)}</select>
+              <select aria-label="Color" value={f.holdColor} onChange={(e) => setF({ ...f, holdColor: e.target.value })}><option value="">{discipline === "rope" ? "Tape" : "Hold"} Color</option>{HOLD_COLORS.map((c: string) => <option key={c}>{c}</option>)}</select>
+              <select aria-label="Style" value={f.tag} onChange={(e) => setF({ ...f, tag: e.target.value })}><option value="">Style</option>{tagNames.map((t) => <option key={t}>{t}</option>)}</select>
+              <select aria-label="Area" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })}><option value="">Area</option>{(areasFor(discipline) as { id: string; name: string }[]).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               <DateTimePicker label="From" value={f.from ? dayjs(f.from) : null} maxDateTime={f.to ? dayjs(f.to) : undefined}
                 onChange={(v) => setF({ ...f, from: v?.isValid() ? v.toISOString() : "" })} slotProps={{ textField: { size: "small" }, actionBar: { actions: ["clear", "accept"] } }} />
               <DateTimePicker label="To" value={f.to ? dayjs(f.to) : null} minDateTime={f.from ? dayjs(f.from) : undefined}
