@@ -2,7 +2,7 @@ services:
   - type: web
     name: planet-rock
     runtime: python
-    plan: free
+    plan: starter
     buildCommand: "true"
     startCommand: "python backend/server.py"
     envVars:
