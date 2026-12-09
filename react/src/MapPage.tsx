@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@astryxdesign/core/Button";
-import { NavArrowLeft, NavArrowRight, Xmark, Camera } from "iconoir-react";
+import { Xmark, Camera } from "iconoir-react";
 import {
   HOLD_COLOR_HEX, HOLD_COLOR_TEXT, aspectRatioFor, sectionsFor, sectionPolygons,
   disciplineOf, routeLabel, findWallSectionAt, mapOf, CAVE_ID,
@@ -113,12 +113,6 @@ export function MapPage() {
     if (sid === CAVE_ID) return zoomed === CAVE_ID;
     return discipline === "rope" || !!sid;
   }), [matching, discipline, zoomed]);
-
-  // Same order as the legacy list: areas as listed, then left to right.
-  const order = useMemo(() => {
-    const idx = (r: Route) => { const i = sections.findIndex((s) => s.id === findWallSectionAt(r.mapX, r.mapY, discipline)); return i < 0 ? 999 : i; };
-    return [...visible].sort((a, b) => idx(a) - idx(b) || a.mapX - b.mapX || a.mapY - b.mapY);
-  }, [visible, sections, discipline]);
 
   const selected = useMemo(() => visible.find((r) => r.id === selectedId) || null, [visible, selectedId]);
   const say = (m: string, ms = 1800) => { setToast(m); setTimeout(() => setToast(""), ms); };
@@ -244,6 +238,22 @@ export function MapPage() {
     const vp = viewportRef.current;
     if (!vp) return;
     let dragging = false, lastX = 0, lastY = 0;
+    // Momentum: the release velocity (px/ms, smoothed) keeps the map gliding, decaying with friction like a heavy sheet.
+    let vx = 0, vy = 0, lastT = 0, glide = 0;
+    const stopGlide = () => { cancelAnimationFrame(glide); glide = 0; };
+    const startGlide = () => {
+      stopGlide();
+      if (Math.hypot(vx, vy) < 0.15 || performance.now() - lastT > 80) return; // a pause before release means no fling
+      let prev = performance.now();
+      const tick = (now: number) => {
+        const dt = Math.min(now - prev, 32); prev = now;
+        view.current.tx += vx * dt; view.current.ty += vy * dt;
+        const k = Math.exp(-dt / 325); vx *= k; vy *= k; // time constant: ~1s to rest
+        apply();
+        if (Math.hypot(vx, vy) > 0.02) glide = requestAnimationFrame(tick); else glide = 0;
+      };
+      glide = requestAnimationFrame(tick);
+    };
     const pointers = new Map<number, { x: number; y: number }>();
     let pinchMid: [number, number] | null = null, pinchStartDist: number | null = null, pinchStartScale = 1;
 
@@ -257,28 +267,32 @@ export function MapPage() {
     };
     (vp as any)._zoomAt = zoomAt;
 
-    const onWheel = (e: WheelEvent) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.1 : 0.9); };
+    const onWheel = (e: WheelEvent) => { e.preventDefault(); stopGlide(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.1 : 0.9); };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      stopGlide(); vx = vy = 0;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size > 1) { dragging = false; panMoved.current = true; return; }
-      dragging = true; panMoved.current = false; lastX = e.clientX; lastY = e.clientY;
+      dragging = true; panMoved.current = false; lastX = e.clientX; lastY = e.clientY; lastT = 0;
     };
     const onMove = (e: PointerEvent) => {
       if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (!dragging || pointers.size > 1) return;
       const dx = e.clientX - lastX, dy = e.clientY - lastY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-        if (!panMoved.current) vp.setPointerCapture(e.pointerId); // capturing earlier would swallow taps on markers
+        if (!panMoved.current) { try { vp.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } } // capturing earlier would swallow taps on markers
         panMoved.current = true;
       }
+      const now = performance.now(), dtv = Math.max(now - lastT, 1);
+      if (lastT) { vx = 0.8 * (dx / dtv) + 0.2 * vx; vy = 0.8 * (dy / dtv) + 0.2 * vy; } // light smoothing
+      lastT = now;
       view.current.tx += dx; view.current.ty += dy; lastX = e.clientX; lastY = e.clientY;
       apply();
     };
     const onUp = (e: PointerEvent) => {
       pointers.delete(e.pointerId);
       if (pointers.size === 1) { const [p] = [...pointers.values()]; lastX = p.x; lastY = p.y; dragging = true; } else dragging = false;
-      if (!pointers.size) setTimeout(() => { panMoved.current = false; }, 0);
+      if (!pointers.size) { if (panMoved.current) startGlide(); setTimeout(() => { panMoved.current = false; }, 0); }
     };
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length !== 2) return;
@@ -304,6 +318,7 @@ export function MapPage() {
     vp.addEventListener("touchmove", onTouchMove, { passive: false });
     vp.addEventListener("touchend", onTouchEnd);
     return () => {
+      stopGlide();
       vp.removeEventListener("wheel", onWheel);
       vp.removeEventListener("pointerdown", onDown);
       vp.removeEventListener("pointermove", onMove);
@@ -330,14 +345,6 @@ export function MapPage() {
     if (zoomed) zoomTo(zoomed); else animate(fitToScreen);
   };
   const select = (r: Route) => { setNewId(null); setSelectedId(r.id); };
-  const step = (dir: number) => {
-    const i = order.findIndex((r) => r.id === selectedId);
-    if (i < 0 || order.length < 2) return;
-    const next = order[(i + dir + order.length) % order.length];
-    const sid = findWallSectionAt(next.mapX, next.mapY, discipline);
-    setSelectedId(next.id);
-    if (sid && sid !== zoomed) zoomTo(sid);
-  };
   const refresh = () => { qc.invalidateQueries({ queryKey: ["routes", gymId] }); qc.invalidateQueries({ queryKey: ["log", user.id] }); };
   const logSend = async (r: Route, flash: boolean) => {
     try {
@@ -508,8 +515,6 @@ export function MapPage() {
         {selected && !placing && (
           <div className={`route-preview ${meQ.data?.projectIds?.includes(selected.id) ? "project" : ""}`} ref={previewRef}>
             <button type="button" className="preview-close" aria-label="Close preview" onClick={() => setSelectedId(null)}><Xmark width={14} height={14} /></button>
-            <button type="button" className="preview-step prev" aria-label="Previous route" onClick={() => step(-1)}><NavArrowLeft width={18} height={18} /></button>
-            <button type="button" className="preview-step next" aria-label="Next route" onClick={() => step(1)}><NavArrowRight width={18} height={18} /></button>
             <button type="button" className="grade-badge" style={{ background: HOLD_COLOR_HEX[selected.holdColor as keyof typeof HOLD_COLOR_HEX], color: HOLD_COLOR_TEXT[selected.holdColor as keyof typeof HOLD_COLOR_TEXT] }} aria-label="Open route details" onClick={() => setDrawerId(selected.id)}>
               <strong>{gradeLabel(selected)}</strong>
               <small>{selected.holdType}</small>

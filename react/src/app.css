@@ -302,9 +302,6 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 .preview-send { border: 0; border-radius: 12px; min-height: 64px; font: inherit; font-size: 16px; font-weight: 800; background: var(--accent, #BF2C37); color: #fff; cursor: pointer; }
 .preview-send:disabled { opacity: .6; }
 .preview-extra { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
-.preview-step { position: absolute; top: 50%; width: 30px; height: 30px; margin-top: -15px; z-index: 2; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--color-border); background: var(--color-background-card); color: inherit; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
-.preview-step.prev { left: -12px; }
-.preview-step.next { right: -12px; }
 .preview-close { position: absolute; top: -10px; right: -6px; z-index: 3; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--color-border); background: var(--color-background-card); color: inherit; cursor: pointer; }
 .mini-btn { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 1px solid var(--color-border); background: transparent; color: inherit; cursor: pointer; }
 .mini-btn.on { background: #fdd835; border-color: #fdd835; color: #1b1d21; }
@@ -373,11 +370,10 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
   --t-press: 120ms; --t-pop-in: 160ms; --t-pop-out: 120ms; --t-sheet: 280ms; --t-page: 220ms;
 }
 /* press: answers on the same frame */
-.tool, .mini-btn, .zoom-controls button, .add-route-btn, .preview-send, .preview-step, .preview-close, .log-big, .flash-toggle, .grade-pick > button, .chip, .seg button, .side-nav a, .grade-pop button, .layers-panel .tool {
+.tool, .mini-btn, .zoom-controls button, .add-route-btn, .preview-send, .preview-close, .log-big, .flash-toggle, .grade-pick > button, .chip, .seg button, .side-nav a, .grade-pop button, .layers-panel .tool {
   transition: transform var(--t-press) var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
 }
 .tool:active, .mini-btn:active, .zoom-controls button:active, .add-route-btn:active, .preview-send:active, .log-big:active, .flash-toggle:active, .chip:active, .grade-pop button:active, .side-nav a:active { transform: scale(.96); }
-.preview-step:active { transform: translateY(-50%) scale(.92); }
 /* the active tab marker slides in instead of popping */
 .side-nav a { box-shadow: inset 0 0 0 0 #BF2C37; }
 .side-nav a.active { box-shadow: inset 3px 0 0 #BF2C37; }

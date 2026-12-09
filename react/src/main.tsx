@@ -1,3 +1,4 @@
+import { installSmoothWheel } from "./smoothScroll";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -25,6 +26,7 @@ function MuiShell({ children }: { children: React.ReactNode }) {
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: 1 } } });
 
+installSmoothWheel();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Theme theme={themes[defaultThemeSlug]}>
