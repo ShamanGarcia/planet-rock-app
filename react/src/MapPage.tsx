@@ -514,7 +514,7 @@ export function MapPage() {
               <strong>{gradeLabel(selected)}</strong>
               <small>{selected.holdType}</small>
             </button>
-            <button type="button" className="preview-send" disabled={pvBusy} onClick={() => (pvOpen ? confirmSend() : setPvOpen(true))}>{pvBusy ? "Logging…" : "Log Send"}</button>
+            <button type="button" className="preview-send" disabled={pvBusy} onClick={() => (pvOpen ? confirmSend() : setPvOpen(true))}><span key={pvBusy ? "busy" : pvOpen ? "send" : "log"} className="swap-text">{pvBusy ? "Logging…" : pvOpen ? "Send it" : "Log Send"}</span></button>
             {pvOpen && (
               <div className="preview-extra">
                 <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => { setPvFile(e.target.files?.[0] || null); e.target.value = ""; }} />

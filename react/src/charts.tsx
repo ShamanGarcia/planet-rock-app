@@ -24,7 +24,9 @@ export function shadesOf(hex: string, n: number) {
 }
 
 export function RadarChart({ labels, data }: { labels: string[]; data: number[] }) {
-  return <MuiRadarChart series={[{ data, fillArea: true, color: ACCENT }]} radar={{ metrics: labels }} hideLegend />;
+  // Fixed 0..max domain so a value of 0 sits at the centre and adds no colour; marks off so 0s don't leave dots there.
+  const max = Math.max(...data, 1);
+  return <MuiRadarChart series={[{ data, fillArea: true, hideMark: true, color: ACCENT }]} radar={{ metrics: labels.map((name) => ({ name, min: 0, max })) }} hideLegend />;
 }
 
 // One data series drawn as a bar, radar or pie; `solid` bars use the accent, else shades per bar.
@@ -38,7 +40,7 @@ export function SeriesChart({ mode, labels, data, solid }: { mode: ChartMode; la
   return (
     <BarChart
       xAxis={[{ scaleType: "band", data: labels, ...(solid ? {} : { colorMap: { type: "ordinal" as const, values: labels, colors: shadesOf(ACCENT, labels.length) } }) }]}
-      yAxis={[{ min: 0 }]}
+      yAxis={[{ min: 0, tickMinStep: 1 }]}
       series={[{ data, color: ACCENT }]}
       borderRadius={5}
       hideLegend

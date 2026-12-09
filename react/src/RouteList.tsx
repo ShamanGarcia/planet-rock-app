@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { disciplineOf, findWallSectionAt, formatEstimate, routeLabel } from "@legacy/data/constants.js";
@@ -7,9 +7,41 @@ import { api, type Route } from "./api";
 import type { Discipline } from "./filters";
 import { markerLook, type Heat } from "./look";
 import { GradeSelect } from "./ui";
+import { Px } from "./Px";
 
 // Port of js/views/gymList.js: a grid of areas, then one area's routes as rows (route, grades, hold, tags).
-// Swipe-to-log is replaced by check / bolt buttons on each row.
+// Swipe a row left to log it: the word "Log Send" shows first, and swiping further shows the yellow bolt (a flash).
+const SEND_AT = 80, FLASH_AT = 190; // px dragged
+
+function SwipeRow({ onSwipeLog, children }: { onSwipeLog: (flash: boolean) => void; children: ReactNode }) {
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const st = useRef({ x: 0, y: 0, on: false, moved: false });
+  const stage = dx >= FLASH_AT ? "flash" : dx >= SEND_AT ? "send" : "";
+  const end = () => {
+    if (!st.current.on) return;
+    st.current.on = false; setDragging(false);
+    if (dx >= FLASH_AT) onSwipeLog(true); else if (dx >= SEND_AT) onSwipeLog(false);
+    setDx(0);
+  };
+  return (
+    <div className={`swipe-wrap ${stage}`}>
+      <div className="swipe-bg" aria-hidden="true">{stage === "flash" ? <Px name="flash" size={30} /> : <span>Log Send</span>}</div>
+      <div className={`swipe-front ${dragging ? "dragging" : ""}`} style={{ transform: `translateX(${-dx}px)` }}
+        onPointerDown={(e) => { if (e.pointerType === "mouse" && e.button !== 0) return; st.current = { x: e.clientX, y: e.clientY, on: true, moved: false }; }}
+        onPointerMove={(e) => {
+          const t = st.current; if (!t.on) return;
+          const mx = t.x - e.clientX, my = Math.abs(e.clientY - t.y);
+          if (!t.moved) { if (my > 10 && my > Math.abs(mx)) { t.on = false; return; } if (mx < 8) return; t.moved = true; setDragging(true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer gone */ } }
+          setDx(Math.max(0, Math.min(mx, 240)));
+        }}
+        onPointerUp={end} onPointerCancel={end}
+        onClickCapture={(e) => { if (st.current.moved) { e.stopPropagation(); e.preventDefault(); st.current.moved = false; } }}>
+        {children}
+      </div>
+    </div>
+  );
+}
 const RESET_RED_DAYS = 30;
 
 function resetInfo(iso?: string) {
@@ -71,7 +103,8 @@ export function RouteList({ sections, routes, discipline, heat, resets, complete
           const d = disciplineOf(r);
           const tags = (r.tags || []).map((id) => tagNames.get(id)).filter(Boolean).slice(0, 2) as string[];
           return (
-            <div key={r.id} className="list-row" role="button" tabIndex={0} aria-label={`${routeLabel(r)}, ${r.holdType}`}
+            <SwipeRow key={r.id} onSwipeLog={(flash) => onLog(r, flash)}>
+            <div className="list-row" role="button" tabIndex={0} aria-label={`${routeLabel(r)}, ${r.holdType}`}
               onClick={() => onOpen(r.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(r.id); } }}>
               <span className="list-route-cell">
                 <span className={`list-bubble ${d === "rope" ? "rope" : ""}`} style={{ background: look.bg, color: look.color }} data-hold={look.hold}>{look.label}</span>
@@ -90,11 +123,8 @@ export function RouteList({ sections, routes, discipline, heat, resets, complete
               </span>
               <span className="list-hold">{r.holdType || "—"}</span>
               <span className="list-tags">{tags.map((t) => <span key={t} className="chip static">{t}</span>)}</span>
-              <span className="list-actions" onClick={(e) => e.stopPropagation()}>
-                <button type="button" aria-label="Log as completed" onClick={() => onLog(r, false)}>✓</button>
-                <button type="button" aria-label="Log a flash" onClick={() => onLog(r, true)}>⚡</button>
-              </span>
             </div>
+            </SwipeRow>
           );
         })}
       </section>
