@@ -40,3 +40,14 @@ export function GradeSelect({ discipline, value, onChange, none, label }: { disc
     </select>
   );
 }
+
+const initials = (name: string) => name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+
+// Round profile picture (or initials), ringed in the climber's accent color.
+export function Avatar({ user, size = 40 }: { user: { name: string; profilePicture?: string | null; accentColor?: string }; size?: number }) {
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, ["--ring" as string]: user.accentColor || "var(--color-border)" }}>
+      {user.profilePicture ? <img src={user.profilePicture} alt="" /> : initials(user.name)}
+    </span>
+  );
+}

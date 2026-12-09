@@ -16,6 +16,7 @@ import { api, type LogEntry, type Route } from "./api";
 import { NEXT_MODE, ScatterChart, SeriesChart, TimeChart, type ChartMode } from "./charts";
 import type { Discipline } from "./filters";
 import { RouteDetail } from "./RouteDetail";
+import { Link } from "react-router-dom";
 import { useSession } from "./session";
 import { DisciplineToggle } from "./ui";
 
@@ -32,8 +33,11 @@ const snapshotLabel = (e: LogEntry) => { const d = dataOf(e), place = areaName(d
 type SortField = "completedAt" | "area" | "holdColor" | "officialGrade" | "estimatedGrade" | "holdType";
 const EMPTY = { officialGrade: "", holdType: "", holdColor: "", tag: "", area: "", from: "", to: "" };
 
-export function LogPage() {
-  const { user } = useSession();
+// Own log by default; with userId it shows a friend's log (read-only, no delete).
+export function LogPage({ userId, title, backTo }: { userId?: string; title?: string; backTo?: string } = {}) {
+  const { user: me } = useSession();
+  const uid = userId ?? me.id;
+  const own = uid === me.id;
   const qc = useQueryClient();
   const [mode, setMode] = useState<"table" | "stats">("table");
   const [discipline, setDisc] = useState<Discipline>(() => (localStorage.getItem(DISC_KEY) === "rope" ? "rope" : "boulder"));
@@ -44,7 +48,7 @@ export function LogPage() {
   const [confirm, setConfirm] = useState<LogEntry | null>(null);
   const [msg, setMsg] = useState("");
 
-  const logQ = useQuery({ queryKey: ["log", user.id], queryFn: () => api.log(user.id) });
+  const logQ = useQuery({ queryKey: ["log", uid], queryFn: () => api.log(uid) });
   const all = logQ.data || [];
   const setDiscipline = (d: Discipline) => { localStorage.setItem(DISC_KEY, d); setDisc(d); setF({ ...f, officialGrade: "", area: "" }); }; // grade and area only make sense within one discipline
 
@@ -79,7 +83,7 @@ export function LogPage() {
   );
 
   async function del(e: LogEntry) {
-    try { await api.deleteLog(e.id); navigator.vibrate?.(60); setConfirm(null); setMsg("Send removed"); qc.invalidateQueries({ queryKey: ["log", user.id] }); qc.invalidateQueries({ queryKey: ["stats", user.id] }); qc.invalidateQueries({ queryKey: ["routes"] }); }
+    try { await api.deleteLog(e.id); navigator.vibrate?.(60); setConfirm(null); setMsg("Send removed"); qc.invalidateQueries({ queryKey: ["log", uid] }); qc.invalidateQueries({ queryKey: ["stats", uid] }); qc.invalidateQueries({ queryKey: ["routes"] }); }
     catch (err) { setMsg((err as Error).message); setConfirm(null); }
   }
 
@@ -88,7 +92,8 @@ export function LogPage() {
       <VStack gap={3}>
         <HStack gap={2} align="center" justify="between">
           <div>
-            <Heading level={2}>Climbing Log</Heading>
+            {backTo && <Link to={backTo} className="back-link">‹ Back</Link>}
+            <Heading level={2}>{title ?? "Climbing Log"}</Heading>
             <Text color="secondary">{logQ.isLoading ? "Loading…" : `${entries.length} climb${entries.length === 1 ? "" : "s"} recorded`}</Text>
           </div>
           <div className="seg" role="group" aria-label="View">
@@ -138,18 +143,18 @@ export function LogPage() {
                     <span>{e.estimatedGrade === null ? "—" : formatEstimate(e.estimatedGrade, discipline)}</span>
                     <span className="list-hold">{d.holdType || "—"}</span>
                     <span className="list-tags">{e.topTags.map((t) => <span key={t.name} className="chip static">{t.name}</span>)}</span>
-                    <span><button type="button" className="row-del" onClick={(ev) => { ev.stopPropagation(); setConfirm(e); }}>Delete</button></span>
+                    <span>{own && <button type="button" className="row-del" onClick={(ev) => { ev.stopPropagation(); setConfirm(e); }}>Delete</button>}</span>
                   </div>
                 );
               })}
             </section>
           </>
         ) : (
-          <StatsView userId={user.id} discipline={discipline} entries={all} />
+          <StatsView userId={uid} discipline={discipline} entries={all} />
         )}
       </VStack>
 
-      <RouteDetail routeId={openRoute} onClose={() => setOpenRoute(null)} onChanged={() => qc.invalidateQueries({ queryKey: ["log", user.id] })} />
+      <RouteDetail routeId={openRoute} onClose={() => setOpenRoute(null)} onChanged={() => qc.invalidateQueries({ queryKey: ["log", uid] })} />
       <BottomSheet isOpen={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }} label="Delete send" padding={4}>
         {confirm && (
           <VStack gap={3}>

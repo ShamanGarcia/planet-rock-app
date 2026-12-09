@@ -1,6 +1,6 @@
-import { MAGMA_11, HOLD_COLOR_HEX, maxGradeFor, disciplineOf, gradeScaleLabel, formatRopeGrade } from "@legacy/data/constants.js";
+import { MAGMA_11, HOLD_COLOR_HEX, WALL_SECTIONS, ROPE_SECTIONS, formatGrade, maxGradeFor, disciplineOf, gradeScaleLabel, formatRopeGrade } from "@legacy/data/constants.js";
 import { clamp } from "@legacy/utils.js";
-import type { Route } from "./api";
+import type { ReelItem, Route } from "./api";
 
 // How a route is drawn (map marker and list bubble): hold color and grade, or a magma heatmap color.
 export type Heat = null | "completed" | "difficulty";
@@ -36,4 +36,10 @@ export function markerLook(r: Route, heat: Heat) {
     hold = undefined;
   }
   return { bg, label, color, hold };
+}
+
+// "V4 · Long Wall · Red": how a clip's route is named in the Clips feed and in shared-video chat cards.
+export function reelRouteLabel({ route: r }: ReelItem) {
+  const section = ([...WALL_SECTIONS, ...ROPE_SECTIONS] as { id: string; name: string }[]).find((s) => s.id === r.wallSection)?.name;
+  return [formatGrade(r.officialGrade, r.discipline), section, r.holdColor, r.routeTitle].filter(Boolean).join(" · ");
 }

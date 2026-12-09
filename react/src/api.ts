@@ -27,7 +27,29 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
-export interface User { id: string; name: string; email?: string; [k: string]: unknown }
+export interface User {
+  id: string; name: string; email?: string; accentColor?: string; profilePicture?: string | null;
+  age?: number | null; hometown?: string | null; climbingStartDate?: string | null; climbingShoe?: string | null;
+  favoriteHoldType?: string | null; selfReportedHighestGrade?: number | null;
+  privacy?: { profilePublic?: boolean; logPublic?: boolean }; hiddenTabs?: string[]; projectIds?: string[];
+  [k: string]: unknown;
+}
+export interface Conversation {
+  user: User; unread: number;
+  last: { text: string; isReel: boolean; fromMe: boolean; createdAt: string } | null;
+}
+export interface FriendRequest { friendship: { id: string }; user: User }
+export interface ReelItem {
+  id: string; routeId: string; url: string; posterUrl?: string; createdAt: string;
+  uploader: { id: string; name: string; accentColor?: string; profilePicture?: string };
+  route: {
+    id: string; gymId: string; active: boolean; mapX: number | null; mapY: number | null;
+    discipline: "boulder" | "rope"; officialGrade: number | null; holdColor: string; wallSection: string | null; routeTitle: string;
+  };
+  likeCount: number; liked: boolean; commentCount: number;
+}
+export interface Message { id: string; fromUserId: string; toUserId: string; text: string; createdAt: string; reelId?: string; reel: ReelItem | null }
+export interface ReelComment { id: string; text: string; createdAt: string; user: { id: string; name: string }; mine: boolean }
 export interface Session { user: User; gymId: string }
 export interface Gym { id: string; name: string; resets?: Record<string, string>; [k: string]: unknown }
 export interface Tag { id: string; name: string }
@@ -88,6 +110,30 @@ export const api = {
   media: (routeId: string) => request<Media[]>("GET", `/api/routes/${routeId}/media`),
   me: (userId: string) => request<User & { projectIds?: string[] }>("GET", `/api/users/${userId}`),
   setProjects: (userId: string, projectIds: string[]) => request("PATCH", `/api/users/${userId}`, { projectIds }),
-  friends: () => request<{ id: string }[]>("GET", "/api/friends"),
+  friends: () => request<User[]>("GET", "/api/friends"),
   deleteLog: (logId: string) => request("DELETE", `/api/log/${logId}`),
+
+  // profile + friends
+  user: (id: string) => request<User>("GET", `/api/users/${id}`),
+  updateUser: (id: string, patch: Record<string, unknown>) => request<User>("PATCH", `/api/users/${id}`, patch),
+  searchUsers: (q: string) => request<User[]>("GET", `/api/users/search?q=${encodeURIComponent(q)}`),
+  incoming: () => request<FriendRequest[]>("GET", "/api/friends/incoming"),
+  outgoing: () => request<FriendRequest[]>("GET", "/api/friends/outgoing"),
+  friendRequest: (targetUserId: string) => request("POST", "/api/friends/request", { targetUserId }),
+  friendRespond: (friendshipId: string, accept: boolean) => request("POST", "/api/friends/respond", { friendshipId, accept }),
+  friendRemove: (friendUserId: string) => request("POST", "/api/friends/remove", { friendUserId }),
+  conversations: () => request<Conversation[]>("GET", "/api/conversations"),
+  thread: (friendId: string) => request<Message[]>("GET", `/api/messages/${friendId}`),
+  sendMessage: (friendId: string, body: { text?: string; reelId?: string }) => request("POST", `/api/messages/${friendId}`, body),
+
+  // clips (public route videos)
+  reel: (gymId: string, sort: "recent" | "popular", offset: number, limit = 6) =>
+    request<{ items: ReelItem[]; next: number | null; pics?: Record<string, string> }>(
+      "GET", `/api/reel?${new URLSearchParams({ gymId, sort, offset: String(offset), limit: String(limit) })}`),
+  reelItem: (id: string) => request<ReelItem>("GET", `/api/reel/${id}`),
+  reelLike: (id: string) => request<{ liked: boolean; likeCount: number }>("POST", `/api/reel/${id}/like`),
+  reelComments: (id: string) => request<ReelComment[]>("GET", `/api/reel/${id}/comments`),
+  reelComment: (id: string, text: string) => request("POST", `/api/reel/${id}/comments`, { text }),
+  reelCommentDelete: (id: string, commentId: string) => request("DELETE", `/api/reel/${id}/comments/${commentId}`),
+  deleteMedia: (id: string) => request("DELETE", `/api/media/${id}`, {}),
 };
