@@ -1,1 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" shape-rendering="crispEdges" role="img" aria-label="Filter"><path fill="#ffffff" d="M20 8h24v4h-24zM12 12h40v4h-40zM8 16h40v4h-40zM52 16h4v4h-4zM8 20h16v4h-16zM40 20h4v4h-4zM48 20h8v4h-8zM4 24h16v4h-16zM24 24h8v4h-8zM44 24h16v4h-16zM4 28h12v4h-12zM24 28h8v4h-8zM48 28h12v4h-12zM4 32h12v4h-12zM48 32h12v4h-12zM4 36h12v4h-12zM48 36h12v4h-12zM4 40h4v4h-4zM12 40h8v4h-8zM44 40h16v4h-16zM8 44h4v4h-4zM16 44h8v4h-8zM40 44h8v4h-8zM52 44h4v4h-4zM8 48h36v4h-36zM48 48h8v4h-8zM12 52h40v4h-40zM20 56h24v4h-24z"/><path fill="#000000" d="M20 4h24v4h-24zM12 8h8v4h-8zM44 8h8v4h-8zM8 12h4v4h-4zM52 12h4v4h-4zM4 16h4v4h-4zM48 16h4v4h-4zM56 16h4v4h-4zM4 20h4v4h-4zM24 20h16v4h-16zM44 20h4v4h-4zM56 20h4v4h-4zM0 24h4v4h-4zM20 24h4v4h-4zM32 24h12v4h-12zM60 24h4v4h-4zM0 28h4v4h-4zM16 28h8v4h-8zM32 28h16v4h-16zM60 28h4v4h-4zM0 32h4v4h-4zM16 32h32v4h-32zM60 32h4v4h-4zM0 36h4v4h-4zM16 36h32v4h-32zM60 36h4v4h-4zM0 40h4v4h-4zM8 40h4v4h-4zM20 40h24v4h-24zM60 40h4v4h-4zM4 44h4v4h-4zM12 44h4v4h-4zM24 44h16v4h-16zM48 44h4v4h-4zM56 44h4v4h-4zM4 48h4v4h-4zM44 48h4v4h-4zM56 48h4v4h-4zM8 52h4v4h-4zM52 52h4v4h-4zM12 56h8v4h-8zM44 56h8v4h-8zM20 60h24v4h-24z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" id="Interface-Essential-Filter--Streamline-Pixel" height="32" width="32">
+  <desc>
+    Interface Essential Filter Streamline Icon: https://streamlinehq.com
+  </desc>
+  <title>interface-essential-filter</title>
+  <g>
+    <path d="M28.955 4.57h1.52v7.62h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M27.435 12.19h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M27.435 3.05h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M25.905 13.71h1.53v1.53h-1.53Z" fill="#000000" stroke-width="1"></path>
+    <path d="M24.385 15.24h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="m24.385 3.05 -16.76 0 0 1.52 -3.05 0 0 3.05 3.05 0 0 1.52 3.04 0 0 1.53 10.67 0 0 -1.53 3.05 0 0 -1.52 3.05 0 0 -3.05 -3.05 0 0 -1.52z" fill="#000000" stroke-width="1"></path>
+    <path d="M24.385 1.52h3.05v1.53h-3.05Z" fill="#000000" stroke-width="1"></path>
+    <path d="M22.855 16.76h1.53v1.53h-1.53Z" fill="#000000" stroke-width="1"></path>
+    <path d="M21.335 18.29h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M19.815 19.81h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M18.285 21.33h1.53v7.62h-1.53Z" fill="#000000" stroke-width="1"></path>
+    <path d="M16.765 28.95h1.52v1.53h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M13.715 30.48h3.05V32h-3.05Z" fill="#000000" stroke-width="1"></path>
+    <path d="M12.195 21.33h1.52v9.15h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M10.665 19.81h1.53v1.52h-1.53Z" fill="#000000" stroke-width="1"></path>
+    <path d="M9.145 18.29h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M7.625 0h16.76v1.52H7.625Z" fill="#000000" stroke-width="1"></path>
+    <path d="M7.625 16.76h1.52v1.53h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M6.095 15.24h1.53v1.52h-1.53Z" fill="#000000" stroke-width="1"></path>
+    <path d="M4.575 1.52h3.05v1.53h-3.05Z" fill="#000000" stroke-width="1"></path>
+    <path d="M4.575 13.71h1.52v1.53h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M3.055 12.19h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M3.055 3.05h1.52v1.52h-1.52Z" fill="#000000" stroke-width="1"></path>
+    <path d="M1.525 4.57h1.53v7.62h-1.53Z" fill="#000000" stroke-width="1"></path>
+  </g>
+</svg>

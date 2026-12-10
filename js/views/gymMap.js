@@ -49,26 +49,18 @@ function magmaStyle(valueIndex) {
   return { bg: MAGMA_11[idx], isDark: idx < 9 };
 }
 
-// Pixel-art checkmark icon for the completed-climbs toggle, built from a
-// grid of square cells (matching the user's reference art) instead of a
-// font glyph or icon library — consistent with this file's existing
-// "plain characters only" chrome, just rendered as blocks instead of text.
-function pixelIconSVG(cells, cols, rows) {
-  const size = 0.86;
-  const gap = (1 - size) / 2;
-  const rects = cells.map(([c, r]) => `<rect x="${c + gap}" y="${r + gap}" width="${size}" height="${size}" fill="currentColor"/>`).join("");
-  return `<svg viewBox="0 0 ${cols} ${rows}" width="22" height="22" aria-hidden="true">${rects}</svg>`;
-}
+// Streamline pixel icons (same art as the beta site), drawn as a CSS mask so they take the surrounding text color.
+export const px = (name, size = 22) => `<span class="px" aria-hidden="true" style="width:${size}px;height:${size}px;-webkit-mask-image:url(/assets/icons/${name}.svg);mask-image:url(/assets/icons/${name}.svg)"></span>`;
 
 const MENU_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 
 const STATS_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>`;
-export const MAP_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>`;
-const LIST_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor"/><circle cx="4.5" cy="12" r=".8" fill="currentColor"/><circle cx="4.5" cy="18" r=".8" fill="currentColor"/></svg>`;
+export const MAP_ICON = px("map-pin", 20);
+const LIST_ICON = px("list", 20);
 
-const FILTER_ICON = `<img src="/assets/icons/filter.svg" alt="" width="26" height="26"/>`; // 8-bit funnel, 64px art shown at 26px
+const FILTER_ICON = px("filter", 26);
 
-const PIXEL_CHECK_ICON = pixelIconSVG([[1, 2], [2, 3], [3, 4], [4, 3], [5, 2], [6, 1], [7, 0]], 9, 6);
+const PIXEL_CHECK_ICON = px("check", 26);
 
 // Persisted at module scope so pan/zoom feels stable across re-renders
 // (filter changes, navigating away and back) within the same session.
@@ -219,7 +211,7 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
             <span class="result-count" id="result-count">Loading…</span>
           </div>
           <button class="map-menu-btn" id="map-menu-btn" aria-label="More options" aria-haspopup="true" aria-expanded="false">${MENU_ICON}</button>
-          <button class="news-float hidden" id="news-float" aria-label="News: new updates"><img src="${NEWS_ICON}" alt="" width="40" height="19"/><span class="news-badge"></span></button>
+          <button class="news-float hidden" id="news-float" aria-label="News: new updates">${px("news", 26)}<span class="news-badge"></span></button>
           <div class="map-menu hidden" id="map-menu">
             <div class="view-toggle" role="group" aria-label="View">
               <button type="button" data-view="list" aria-pressed="false">${LIST_ICON}<span>List</span></button>
@@ -231,21 +223,21 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
               <button class="heatmap-toggle-btn heatmap-toggle-completed" id="heatmap-completed-btn"
                       aria-label="Toggle completed-climbs heatmap" aria-pressed="false">${PIXEL_CHECK_ICON}</button>
               <button class="heatmap-toggle-btn heatmap-toggle-difficulty" id="heatmap-difficulty-btn"
-                      aria-label="Toggle difficulty heatmap" aria-pressed="false">${discipline === "rope" ? "5." : "V"}</button>
+                      aria-label="Toggle difficulty heatmap" aria-pressed="false">${px("thermo", 26)}</button>
             </div>
             <button class="btn btn-ghost btn-sm hidden" id="clear-filters">Clear filters</button>
             <button class="btn btn-outline btn-sm random-btn" id="random-climb-btn"><span class="new-set">Random Climb</span></button>
             <button class="btn btn-outline btn-sm stats-btn" id="gym-stats-btn">${STATS_ICON}<span>Gym Stats</span></button>
-            <button class="btn btn-outline btn-sm news-btn hidden" id="news-menu-btn"><img src="${NEWS_ICON}" alt="" width="32" height="15"/><span>News</span></button>
+            <button class="btn btn-outline btn-sm news-btn hidden" id="news-menu-btn">${px("news", 20)}<span>News</span></button>
           </div>
         </div>
         <div class="map-viewport" id="map-viewport">
           <div class="map-canvas" id="map-canvas"></div>
           <div class="map-zoom-controls">
-            <button id="zoom-in" aria-label="Zoom in">+</button>
-            <button id="zoom-out" aria-label="Zoom out">−</button>
-            <button id="zoom-reset" aria-label="Reset view" style="font-size:13px;">⤢</button>
-            <button id="rotate-map" aria-label="Rotate map 90 degrees">⟳</button>
+            <button id="zoom-in" aria-label="Zoom in">${px("zoom-in", 24)}</button>
+            <button id="zoom-out" aria-label="Zoom out">${px("zoom-out", 24)}</button>
+            <button id="zoom-reset" aria-label="Reset view">${px("expand", 24)}</button>
+            <button id="rotate-map" aria-label="Rotate map 90 degrees">${px("rotate", 24)}</button>
           </div>
           <div class="map-bottom-left">
             <button class="btn btn-danger btn-sm hidden" id="reset-wall-btn">RESET</button>
@@ -384,7 +376,6 @@ export function renderGymMap(container, gymId, { focusRouteId } = {}) {
     closePreview();
     newlyAddedRouteId = null;
     syncSingleSection();
-    container.querySelector("#heatmap-difficulty-btn").textContent = next === "rope" ? "5." : "V";
     updateHint();
     fitToScreen();
     await renderCanvasContents();
