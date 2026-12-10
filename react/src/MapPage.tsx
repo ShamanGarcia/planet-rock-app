@@ -482,6 +482,7 @@ export function MapPage() {
           <span className="count">{routesQ.isLoading ? "Loading…" : routesQ.isError ? "Couldn't load routes" : `${matching.length} routes`}</span>
         </div>
         <div className="map-tools">
+          <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title={viewMode === "map" ? "List view" : "Map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name={viewMode === "list" ? "mapPin" : "list"} /></button>
           <div className="layers">
             <AnimatePresence>{layersOpen && (
               <motion.div key="panel" className="layers-panel" exit={{ opacity: 0, x: 8, transition: { duration: 0.12, ease: EASE_OUT } }}>
@@ -493,7 +494,6 @@ export function MapPage() {
             )}</AnimatePresence>
             <button type="button" className={`tool ${layersOpen ? "active" : ""}`} aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(!layersOpen)}><Px name="layer" /></button>
           </div>
-          <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title={viewMode === "map" ? "List view" : "Map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name={viewMode === "list" ? "mapPin" : "list"} /></button>
           <AnimatePresence>{unreadNews(user.id) > 0 && (
             <motion.button key="news" type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}
               initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.18 } }}><Px name="news" /><span className="badge-dot">{unreadNews(user.id)}</span></motion.button>

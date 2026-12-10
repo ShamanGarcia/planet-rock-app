@@ -19,7 +19,7 @@ export function DisciplineToggle({ value, onChange, centered }: { value: Discipl
     setOpen(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(false), 1100);
   };
   return (
-    <div className={`seg disc ${centered ? "centered" : ""} ${open ? "open" : ""}`} role="group" aria-label="Climbing type">
+    <div className={`seg disc ${centered ? "centered" : ""} ${open ? "open" : ""}`} data-value={value} role="group" aria-label="Climbing type">
       {(["boulder", "rope"] as Discipline[]).map((d) => (
         <button key={d} type="button" className={d === value ? "active" : ""} aria-pressed={d === value} onClick={() => pick(d)}>
           <span>{d === "boulder" ? "BOULDERING" : "ROPE"}</span>

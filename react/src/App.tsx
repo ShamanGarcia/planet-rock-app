@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
@@ -16,7 +16,7 @@ import { Px } from "./Px";
 import { Avatar, Dropdown } from "./ui";
 import { AdminPage, AdminUserLog } from "./AdminPage";
 import { useAdmin } from "./admin";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useSession } from "./session";
 import { SendCounterProvider } from "./SendCounter";
 import { ClipsPage } from "./ClipsPage";
@@ -121,6 +121,40 @@ function GymPicker() {
   );
 }
 
+// Moving between the main tabs slides the old page out and the new one in, toward the side the tab sits on (nothing plays on first load).
+const TABS = ["map", "log", "reel", "friends", "profile", "admin"];
+const PAGE = {
+  enter: (d: number) => ({ opacity: 0, x: d * 28 }),
+  show: { opacity: 1, x: 0, transition: { duration: 0.24, ease: [0.32, 0.72, 0, 1] as const } },
+  leave: (d: number) => ({ opacity: 0, x: d * -28, transition: { duration: 0.15, ease: [0.32, 0.72, 0, 1] as const } }),
+};
+function AnimatedRoutes() {
+  const location = useLocation();
+  const tab = location.pathname.split("/")[1] || "map"; // sub-pages (a friend's profile, a route id) stay in their tab: no transition
+  const last = useRef({ tab, dir: 1 });
+  if (last.current.tab !== tab) last.current = { tab, dir: Math.sign(TABS.indexOf(tab) - TABS.indexOf(last.current.tab)) || 1 };
+  return (
+    <AnimatePresence initial={false} custom={last.current.dir}>
+      <motion.div key={tab} className="route-wrap" custom={last.current.dir} variants={PAGE} initial="enter" animate="show" exit="leave">
+        <Routes location={location}>
+          <Route path="/map/:routeId?" element={<MapPage />} />
+          <Route path="/log" element={<LogPage />} />
+          <Route path="/stats" element={<Navigate to="/log" replace />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/users/:id/log" element={<AdminUserLog />} />
+          <Route path="/reel/:mediaId?" element={<ClipsPage />} />
+          <Route path="/friends" element={<ChatPage />} />
+          <Route path="/friends/chat/:id" element={<ChatPage />} />
+          <Route path="/friends/:id" element={<FriendProfile />} />
+          <Route path="/friends/:id/log" element={<FriendLog />} />
+          <Route path="*" element={<Navigate to="/map" replace />} />
+        </Routes>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = still booting
 
@@ -152,20 +186,7 @@ export function App() {
           <NavLink to="/profile" className="topbar-avatar" aria-label="Profile"><Avatar user={session.user} size={32} /></NavLink>
         </header>
         <div className="content">
-          <Routes>
-            <Route path="/map/:routeId?" element={<MapPage />} />
-            <Route path="/log" element={<LogPage />} />
-            <Route path="/stats" element={<Navigate to="/log" replace />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="/admin/users/:id/log" element={<AdminUserLog />} />
-            <Route path="/reel/:mediaId?" element={<ClipsPage />} />
-            <Route path="/friends" element={<ChatPage />} />
-            <Route path="/friends/chat/:id" element={<ChatPage />} />
-            <Route path="/friends/:id" element={<FriendProfile />} />
-            <Route path="/friends/:id/log" element={<FriendLog />} />
-            <Route path="*" element={<Navigate to="/map" replace />} />
-          </Routes>
+          <AnimatedRoutes />
         </div>
         </div>
       </div>

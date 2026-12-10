@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -21,6 +22,7 @@ import { usePlaySendCounter } from "./SendCounter";
 
 // Port of js/views/routeDetail.js: grades, tags, send, who sent it, gallery, project star, adjust and delete.
 // Grade picks save at once (the legacy drawer holds them until it closes, to avoid refreshing under the thumb).
+const EASE_OUT = [0.32, 0.72, 0, 1] as const;
 const DELETE_PASSWORD = "TAKEAWAY"; // same shared password the legacy app asks for before pulling a climb off the map
 
 interface Props { routeId: string | null; onClose: () => void; onChanged: () => void }
@@ -117,6 +119,24 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
           </HStack>
           {msg && <Text color="secondary" role="alert">{msg}</Text>}
 
+          {/* Gallery and Adjust unfold right under the buttons that open them; switching between them cross-fades. */}
+          <AnimatePresence initial={false}>
+            {(panel === "gallery" || panel === "adjust") && (
+              <motion.div key={panel} className="reveal"
+                initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1, transition: { duration: 0.26, ease: EASE_OUT } }}
+                exit={{ height: 0, opacity: 0, transition: { duration: 0.18, ease: EASE_OUT } }}>
+                {panel === "gallery" ? (
+                  <div className="gallery">
+                    {!mediaQ.data?.length && <Text color="secondary">No photos or videos yet. Use the video button above to add one.</Text>}
+                    {mediaQ.data?.map((m) => m.type === "video"
+                      ? <video key={m.id} src={mediaUrl(m.url)} poster={m.posterUrl ? mediaUrl(m.posterUrl) : undefined} controls playsInline preload="metadata" />
+                      : <img key={m.id} src={mediaUrl(m.url)} alt="" loading="lazy" />)}
+                  </div>
+                ) : <AdjustForm route={r} rope={rope} onSaved={() => { setPanel("none"); reload(); }} onDeleted={() => { onChanged(); close(); }} />}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <div className="grade-badges">
             <div className="grade-badge static" style={{ background: HOLD_COLOR_HEX[r.holdColor as keyof typeof HOLD_COLOR_HEX], color: HOLD_COLOR_TEXT[r.holdColor as keyof typeof HOLD_COLOR_TEXT] }}>
               <small>Official Grade</small><strong>{formatGrade(r.officialGrade, discipline)}</strong>{r.holdType && <small>{r.holdType}</small>}
@@ -167,15 +187,6 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
             ? <div className="chip-row">{senders.map((s) => <span key={s.id} className="chip static" style={s.accentColor ? { background: s.accentColor, color: "#fff" } : undefined}>{s.name}</span>)}</div>
             : <Text color="secondary">No one has sent this yet.</Text>}
 
-          {panel === "gallery" && (
-            <div className="gallery">
-              {!mediaQ.data?.length && <Text color="secondary">No photos or videos yet. Use the video button above to add one.</Text>}
-              {mediaQ.data?.map((m) => m.type === "video"
-                ? <video key={m.id} src={mediaUrl(m.url)} poster={m.posterUrl ? mediaUrl(m.posterUrl) : undefined} controls playsInline preload="metadata" />
-                : <img key={m.id} src={mediaUrl(m.url)} alt="" loading="lazy" />)}
-            </div>
-          )}
-          {panel === "adjust" && <AdjustForm route={r} rope={rope} onSaved={() => { setPanel("none"); reload(); }} onDeleted={() => { onChanged(); close(); }} />}
         </VStack>
       )}
     </BottomSheet>

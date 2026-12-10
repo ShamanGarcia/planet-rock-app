@@ -17,7 +17,8 @@ html, body, #root { height: 100%; margin: 0; }
 .topbar { height: var(--topbar-h); display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--color-border, #ddd); }
 .beta-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: #BF2C37; color: #fff; }
 .spacer { flex: 1; }
-.content { flex: 1; min-height: 0; position: relative; overflow: auto; }
+.content { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.route-wrap { position: absolute; inset: 0; overflow: auto; } /* each main page lives in one of these so Motion can slide it (see AnimatedRoutes in App.tsx) */
 .page { padding: 16px; max-width: 720px; margin: 0 auto; }
 .bottom-nav { height: var(--nav-h); display: flex; border-top: 1px solid var(--color-border, #ddd); }
 .bottom-nav a { flex: 1; display: grid; place-items: center; text-decoration: none; color: inherit; font-weight: 600; opacity: .6; }
@@ -387,8 +388,7 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 .side-nav a { box-shadow: inset 0 0 0 0 #BF2C37; }
 .side-nav .px-img { transition: transform 200ms var(--ease-out), opacity 150ms ease; }
 .side-nav a.active .px-img { transform: translateY(-2px); }
-/* pages arrive with a short fade and rise; nothing plays on first load */
-.content > .page, .content > .clips-page, .content > .chat-page { animation: arrive var(--t-page) var(--ease-out) both; }
+/* (page-to-page slide is Motion's AnimatedRoutes) */
 @keyframes arrive { from { opacity: 0; translate: 0 8px; } }
 /* map layers: buttons fan out one after another (first 6 only) */
 .layers-panel { animation: none; }
@@ -583,3 +583,48 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 @keyframes jiggle { from { rotate: -3deg; } to { rotate: 3deg; } }
 @media (prefers-reduced-motion: reduce) { .move-btn.on { animation: none; } .route-marker.movable { animation: none; } }
 .gym-select > button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ================= round 3 ================= */
+
+/* Bouldering | Rope: two equal halves with one dark pill that slides between them */
+.seg.disc button { flex: 1; align-items: center; text-align: center; position: relative; z-index: 1; background: transparent; color: #7b7f87; transition: color 200ms ease; }
+.seg.disc button.active { background: transparent; color: #fff; }
+.seg.disc::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 50%; background: #1b1d21; transition: transform 260ms var(--ease-out); }
+.seg.disc[data-value="rope"]::before { transform: translateX(100%); }
+
+/* accent color drives the active tab marker and the add-route button */
+.nav-marker { background: var(--accent, #BF2C37); }
+.side-nav a.active { box-shadow: none; } /* the old inset bar made a second, clipped accent edge beside the marker */
+.add-route-btn { background: var(--accent, #BF2C37); }
+.add-route-btn.cancel { background: #1b1d21; }
+
+/* hold type reads in the same color as the grade */
+.route-preview .grade-badge small, .grade-badges .grade-badge.static small { opacity: 1; color: inherit; } /* Astryx tints <small> grey; this keeps it the badge's own text color */
+
+/* profile settings: room around the toggles so their selection ring never touches the sub-header above */
+.panel .chip-row { gap: 10px; padding: 10px 4px 4px; }
+
+/* route drawer: gallery / adjust unfold under the buttons */
+.reveal { overflow: hidden; }
+.gallery > :not(img):not(video) { grid-column: 1 / -1; }
+.reveal > * { margin: 4px 2px; }
+
+/* filter sheet: pie pickers and grade sliders */
+.filter-pie { width: 100%; }
+.filter-pie .MuiPieChart-arc { cursor: pointer; stroke: var(--color-background-card, #fff); stroke-width: 1px; transition: opacity 150ms ease, filter 150ms ease; }
+.filter-pie .MuiPieChart-arc[data-highlighted="true"] { filter: brightness(1.18) drop-shadow(0 0 3px rgba(0, 0, 0, .45)) !important; }
+.filter-pie .MuiPieChart-arc[data-faded="true"] { opacity: .55 !important; }
+.filter-pie .MuiPieChart-arcLabel { fill: #fff; stroke: #1b1d21; stroke-width: 3px; paint-order: stroke; font-size: 12px; font-weight: 800; pointer-events: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.grade-slider { padding: 0 10px; }
+.gs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gs-head span { font-size: 13px; font-weight: 700; }
+
+/* phones: the page is pinned to the screen so Safari has nothing to scroll (its toolbar stops popping open on bottom taps),
+   taps register as taps (no double-tap zoom), and the tab bar clears the bottom edge */
+@media (max-width: 768px) {
+  html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
+  .shell { height: 100%; }
+  .side-nav { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+button, a, [role="button"], input, select { touch-action: manipulation; }
