@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { BarChart } from "@mui/x-charts/BarChart";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { PieChart } from "@mui/x-charts/PieChart";
@@ -37,14 +38,43 @@ export function SeriesChart({ mode, labels, data, solid }: { mode: ChartMode; la
     const shades = shadesOf(ACCENT, Math.max(keep.length, 1));
     return <PieChart series={[{ data: keep.map((i, k) => ({ id: i, value: data[i], label: labels[i], color: shades[k] })), paddingAngle: 1, cornerRadius: 3 }]} />;
   }
+  return <FittedBars labels={labels} data={data} solid={solid} />;
+}
+
+// Categorical bars: every bar gets its own label underneath, so only as many bars as fit the width are drawn
+// (empty bars at either end go first, then the tail). Long labels are tilted so the bars can stay narrow.
+function FittedBars({ labels, data, solid }: { labels: string[]; data: number[]; solid?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const longest = Math.max(...labels.map((l) => l.length), 1);
+  const tilt = longest > 5;
+  const slot = tilt ? 28 : Math.max(34, longest * 7 + 10);
+  const fit = w ? Math.max(1, Math.floor((w - 60) / slot)) : labels.length;
+  const first = Math.max(0, data.findIndex((v) => v > 0));
+  const last = data.length - 1 - [...data].reverse().findIndex((v) => v > 0);
+  const [a, b] = labels.length > fit && last >= first ? [first, last + 1] : [0, labels.length];
+  const ls = labels.slice(a, b).slice(0, fit), ds = data.slice(a, b).slice(0, fit);
   return (
-    <BarChart
-      xAxis={[{ scaleType: "band", data: labels, ...(solid ? {} : { colorMap: { type: "ordinal" as const, values: labels, colors: shadesOf(ACCENT, labels.length) } }) }]}
-      yAxis={[{ min: 0, tickMinStep: 1 }]}
-      series={[{ data, color: ACCENT }]}
-      borderRadius={5}
-      hideLegend
-    />
+    <div ref={box} style={{ width: "100%", height: "100%" }}>
+      <BarChart
+        xAxis={[{
+          scaleType: "band", data: ls, height: tilt ? 70 : 34, tickLabelInterval: () => true,
+          tickLabelStyle: tilt ? { angle: -40, textAnchor: "end", fontSize: 11 } : { fontSize: 11 },
+          ...(solid ? {} : { colorMap: { type: "ordinal" as const, values: ls, colors: shadesOf(ACCENT, ls.length) } }),
+        }]}
+        yAxis={[{ min: 0, max: Math.max(...ds, 1), tickMinStep: 1 }]}
+        series={[{ data: ds, color: ACCENT }]}
+        borderRadius={5}
+        hideLegend
+      />
+    </div>
   );
 }
 

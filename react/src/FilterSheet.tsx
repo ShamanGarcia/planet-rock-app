@@ -44,7 +44,7 @@ function PiePicker({ items, picked, onChange, labeled, title }: { items: PieItem
   return (
     <div className="filter-pie" role="group" aria-label={title}>
       <PieChart
-        height={210} margin={{ top: 4, bottom: 4, left: 4, right: 4 }} hideLegend
+        height={170} margin={{ top: 4, bottom: 4, left: 4, right: 4 }} hideLegend
         slotProps={{ tooltip: { trigger: "none" } }}
         series={[{
           data: items.map((i) => ({ id: i.id, value: 1, label: i.label, color: on.includes(i.id) ? i.on : i.off })),
@@ -71,29 +71,35 @@ export function FilterSheet({ isOpen, onClose, discipline, filters: f, onChange,
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={(o) => { if (!o) onClose(); }} label="Filters" padding={4}>
       <VStack gap={3}>
+        <Button variant="secondary" label="Clear filters" onClick={() => onChange(defaultFilters(discipline))} />
         <Heading level={2}>Filters</Heading>
         <Text type="label">Completion</Text>
-        <div className="chip-row">
+        <div className="chip-row filter-chips full">
           <Chip active={f.completion.includes("completed")} onClick={() => set({ completion: toggle(f.completion, "completed") })}>Completed</Chip>
           <Chip active={f.completion.includes("uncompleted")} onClick={() => set({ completion: toggle(f.completion, "uncompleted") })}>Not Completed</Chip>
         </div>
         {discipline === "rope" && (
           <>
             <Text type="label">Type of climb</Text>
-            <div className="chip-row">{CLIMB_TYPES.map((t: { id: string; label: string }) => <Chip key={t.id} active={f.climbTypes.includes(t.id)} onClick={() => set({ climbTypes: toggle(f.climbTypes, t.id) })}>{t.label}</Chip>)}</div>
+            <div className="chip-row filter-chips full">{CLIMB_TYPES.map((t: { id: string; label: string }) => <Chip key={t.id} active={f.climbTypes.includes(t.id)} onClick={() => set({ climbTypes: toggle(f.climbTypes, t.id) })}>{t.label}</Chip>)}</div>
           </>
         )}
         <GradeSlider label="Official grade" discipline={discipline} lo={f.gradeMin} hi={f.gradeMax} onChange={(lo, hi) => set({ gradeMin: lo, gradeMax: hi })} />
         <GradeSlider label="Community estimate" discipline={discipline} lo={f.estMin} hi={f.estMax} onChange={(lo, hi) => set({ estMin: lo, estMax: hi })} />
-        <Text type="label">Hold type</Text>
-        <PiePicker title="Hold type" items={TYPE_ITEMS} picked={f.holdTypes} onChange={(holdTypes) => set({ holdTypes })} labeled />
-        <Text type="label">{discipline === "rope" ? "Tape" : "Hold"} color</Text>
-        <PiePicker title={`${discipline === "rope" ? "Tape" : "Hold"} color`} items={COLOR_ITEMS} picked={f.holdColors} onChange={(holdColors) => set({ holdColors })} />
+        <div className="pie-row">
+          <div>
+            <Text type="label">Hold type</Text>
+            <PiePicker title="Hold type" items={TYPE_ITEMS} picked={f.holdTypes} onChange={(holdTypes) => set({ holdTypes })} labeled />
+          </div>
+          <div>
+            <Text type="label">{discipline === "rope" ? "Tape" : "Hold"} color</Text>
+            <PiePicker title={`${discipline === "rope" ? "Tape" : "Hold"} color`} items={COLOR_ITEMS} picked={f.holdColors} onChange={(holdColors) => set({ holdColors })} />
+          </div>
+        </div>
         <Text type="label">Style / tags</Text>
-        <div className="chip-row">
+        <div className="chip-row filter-chips">
           {[...tags].sort((a, b) => a.name.localeCompare(b.name)).map((t) => <Chip key={t.id} active={f.tagIds.includes(t.id)} onClick={() => set({ tagIds: toggle(f.tagIds, t.id) })}>{t.name}</Chip>)}
         </div>
-        <Button variant="secondary" label="Clear filters" onClick={() => onChange(defaultFilters(discipline))} />
       </VStack>
     </BottomSheet>
   );

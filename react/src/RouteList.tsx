@@ -111,8 +111,8 @@ export function RouteList({ sections, routes, discipline, heat, resets, complete
               <span className="list-route-cell">
                 <span className={`list-bubble ${d === "rope" ? "rope" : ""}`} style={{ background: look.bg, color: look.color }} data-hold={look.hold}>{look.label}</span>
                 <span className="list-color">{r.holdColor}</span>
-                {completed.has(r.id) && <span title="Completed">✓</span>}
-                {flashed.has(r.id) && <span title="Flashed">⚡</span>}
+                {completed.has(r.id) && <span className="list-done" title="Completed"><Px name="check" size={16} /></span>}
+                {flashed.has(r.id) && <span className="list-flashed" title="Flashed"><Px name="flash" size={16} /></span>}
               </span>
               <span onClick={(e) => e.stopPropagation()}>
                 <GradePick discipline={d} value={r.officialGrade} none="—" title="Official grade" onChange={(g) => guard(() => api.updateRoute(r.id, { officialGrade: g }))} />

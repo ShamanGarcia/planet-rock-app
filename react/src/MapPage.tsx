@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@astryxdesign/core/Button";
 import { Xmark, Camera } from "iconoir-react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -86,6 +85,7 @@ export function MapPage() {
   const [pvFlash, setPvFlash] = useState(false);
   const [pvFile, setPvFile] = useState<File | null>(null);
   const [pvBusy, setPvBusy] = useState(false);
+  const [deny, setDeny] = useState(false); // shake the greyed SENT! button when tapped again
   const fileRef = useRef<HTMLInputElement>(null);
   const playCounter = usePlaySendCounter();
 
@@ -499,7 +499,6 @@ export function MapPage() {
               initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.18 } }}><Px name="news" /><span className="badge-dot">{unreadNews(user.id)}</span></motion.button>
           )}</AnimatePresence>
         </div>
-        {filtered && <Button size="sm" variant="ghost" label="Clear filters" onClick={() => setFilters(defaultFilters(discipline))} />}
       </div>
 
       <div
@@ -602,7 +601,15 @@ export function MapPage() {
               <strong>{gradeLabel(selected)}</strong>
               <small>{selected.holdType}</small>
             </button>
-            <button type="button" className="preview-send" disabled={pvBusy} onClick={() => (pvOpen ? confirmSend() : setPvOpen(true))}><span key={pvBusy ? "busy" : pvOpen ? "send" : "log"} className="swap-text">{pvBusy ? "Logging…" : pvOpen ? "Send it" : "Log Send"}</span></button>
+            {(() => {
+              const sent = completed.has(selected.id) && !pvOpen && !pvBusy; // already sent: greyed SENT!, a tap just shakes
+              return (
+                <button type="button" className={`preview-send ${sent ? "sent" : ""} ${deny ? "deny" : ""}`} aria-disabled={sent || undefined} disabled={pvBusy}
+                  onAnimationEnd={(e) => { if (e.target === e.currentTarget) setDeny(false); }} onClick={() => (sent ? setDeny(true) : pvOpen ? confirmSend() : setPvOpen(true))}>
+                  <span key={pvBusy ? "busy" : sent ? "sent" : pvOpen ? "send" : "log"} className="swap-text">{pvBusy ? "Logging…" : sent ? "SENT!" : pvOpen ? "Send it" : "Log Send"}</span>
+                </button>
+              );
+            })()}
             <AnimatePresence initial={false}>{pvOpen && (
               <motion.div key="extra" className="preview-extra-wrap" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1, transition: { duration: 0.22, ease: EASE_OUT } }} exit={{ height: 0, opacity: 0, transition: { duration: 0.16, ease: EASE_OUT } }}>
               <div className="preview-extra">
