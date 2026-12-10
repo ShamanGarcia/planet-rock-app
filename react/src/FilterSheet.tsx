@@ -6,20 +6,20 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { CLIMB_TYPES, HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, HOLD_TYPES, gradeScaleLabel, maxGradeFor } from "@legacy/data/constants.js";
 import type { Tag } from "./api";
 import { defaultFilters, type Discipline, type Filters } from "./filters";
-import { Chip } from "./ui";
+import { Chip, Dropdown } from "./ui";
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 // A from/to pair of selects over one grade scale (the legacy two-handle slider, in native controls).
 function Range({ label, discipline, lo, hi, onChange }: { label: string; discipline: Discipline; lo: number; hi: number; onChange: (lo: number, hi: number) => void }) {
   const max = maxGradeFor(discipline);
-  const opts = Array.from({ length: max + 1 }, (_, g) => <option key={g} value={g}>{gradeScaleLabel(g, discipline)}</option>);
+  const opts = Array.from({ length: max + 1 }, (_, g) => ({ value: String(g), label: gradeScaleLabel(g, discipline) }));
   return (
     <div className="range-row">
       <Text type="label">{label}</Text>
-      <select aria-label={`${label} from`} value={lo} onChange={(e) => onChange(Math.min(Number(e.target.value), hi), hi)}>{opts}</select>
+      <Dropdown title={`${label} from`} value={String(lo)} options={opts} onChange={(v) => onChange(Math.min(Number(v), hi), hi)} />
       <span>to</span>
-      <select aria-label={`${label} to`} value={hi} onChange={(e) => onChange(lo, Math.max(Number(e.target.value), lo))}>{opts}</select>
+      <Dropdown title={`${label} to`} value={String(hi)} options={opts} onChange={(v) => onChange(lo, Math.max(Number(v), lo))} />
     </div>
   );
 }

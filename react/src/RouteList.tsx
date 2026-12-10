@@ -7,7 +7,7 @@ import { clamp } from "@legacy/utils.js";
 import { api, type Route } from "./api";
 import type { Discipline } from "./filters";
 import { markerLook, type Heat } from "./look";
-import { GradeSelect } from "./ui";
+import { GradePick } from "./ui";
 import { Px } from "./Px";
 
 // Port of js/views/gymList.js: a grid of areas, then one area's routes as rows (route, grades, hold, tags).
@@ -115,13 +115,10 @@ export function RouteList({ sections, routes, discipline, heat, resets, complete
                 {flashed.has(r.id) && <span title="Flashed">⚡</span>}
               </span>
               <span onClick={(e) => e.stopPropagation()}>
-                <GradeSelect discipline={d} value={r.officialGrade} none="—" label="Set official grade" onChange={(g) => guard(() => api.updateRoute(r.id, { officialGrade: g }))} />
+                <GradePick discipline={d} value={r.officialGrade} none="—" title="Official grade" onChange={(g) => guard(() => api.updateRoute(r.id, { officialGrade: g }))} />
               </span>
               <span onClick={(e) => e.stopPropagation()}>
-                <select aria-label="Submit grade estimate" value="" onChange={(e) => e.target.value !== "" && guard(() => api.estimate(r.id, Number(e.target.value)))}>
-                  <option value="">{r.communityGrade == null ? "—" : formatEstimate(r.communityGrade, d)}</option>
-                  {Array.from({ length: d === "rope" ? 24 : 13 }, (_, g) => <option key={g} value={g}>{formatEstimate(g, d)}</option>)}
-                </select>
+                <GradePick discipline={d} value={null} display={r.communityGrade == null ? "—" : formatEstimate(r.communityGrade, d)} title="Your estimate" onChange={(g) => g !== null && guard(() => api.estimate(r.id, g))} />
               </span>
               <span className="list-hold">{r.holdType || "—"}</span>
               <span className="list-tags">{tags.map((t) => <span key={t} className="chip static">{t}</span>)}</span>

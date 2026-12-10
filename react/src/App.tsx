@@ -13,6 +13,9 @@ import { MapPage } from "./MapPage";
 import { LogPage } from "./LogPage";
 import { ProfilePage } from "./ProfilePage";
 import { Px } from "./Px";
+import { Avatar, Dropdown } from "./ui";
+import { AdminPage, AdminUserLog } from "./AdminPage";
+import { useAdmin } from "./admin";
 import { motion } from "motion/react";
 import { useSession } from "./session";
 import { SendCounterProvider } from "./SendCounter";
@@ -83,6 +86,7 @@ function AuthPage({ onAuthed }: { onAuthed: (s: Session) => void }) {
 
 // Left rail. Clips and Friends can be hidden from Profile; Friends shows unread messages + pending requests.
 function SideNav({ hidden }: { hidden: string[] }) {
+  const admin = useAdmin();
   const showFriends = !hidden.includes("friends");
   const convs = useQuery({ queryKey: friendKeys.convs, queryFn: api.conversations, enabled: showFriends, refetchInterval: 15000 });
   const incoming = useQuery({ queryKey: friendKeys.incoming, queryFn: api.incoming, enabled: showFriends, refetchInterval: 15000 });
@@ -102,6 +106,7 @@ function SideNav({ hidden }: { hidden: string[] }) {
       {!hidden.includes("reel") && item("/reel", "Clips", <Px name="navClips" size={32} />)}
       {showFriends && item("/friends", "Friends", <Px name="navFriends" size={32} />, badge)}
       {item("/profile", "Profile", <Px name="navProfile" size={32} />)}
+      {admin && item("/admin", "Admin", <Px name="navAdmin" size={32} />)}
     </nav>
   );
 }
@@ -112,9 +117,7 @@ function GymPicker() {
   const gyms = useQuery({ queryKey: ["gyms"], queryFn: api.gyms });
   if (!gyms.data || gyms.data.length < 1) return null;
   return (
-    <select className="gym-select" aria-label="Select gym" value={gymId} onChange={(e) => setGym(e.target.value)}>
-      {gyms.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-    </select>
+    <Dropdown className="gym-select" title="Gym" value={gymId} options={gyms.data.map((g) => ({ value: g.id, label: g.name }))} onChange={setGym} />
   );
 }
 
@@ -122,6 +125,9 @@ export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = still booting
 
   useEffect(() => { api.boot().then(setSession); }, []);
+  const admin = useAdmin();
+  const accent = session?.user.accentColor || "#BF2C37";
+  useEffect(() => { document.documentElement.style.setProperty("--accent", accent); }, [accent]); // dialogs and popovers live outside .shell
 
   if (session === undefined) return <main className="auth-wrap"><Spinner size="lg" /></main>;
   if (!session) return <AuthPage onAuthed={setSession} />;
@@ -139,11 +145,11 @@ export function App() {
         <SideNav hidden={session.user.hiddenTabs || []} />
         <div className="main-col">
         <header className="topbar">
-          <strong>MATCHBOOK</strong>
+          <strong>{admin ? "MATCHBOOK - ADMIN" : "MATCHBOOK"}</strong>
           <span className="beta-tag">beta</span>
           <GymPicker />
           <span className="spacer" />
-          <Button size="sm" variant="ghost" label="Log out" onClick={ctx.logout} />
+          <NavLink to="/profile" className="topbar-avatar" aria-label="Profile"><Avatar user={session.user} size={32} /></NavLink>
         </header>
         <div className="content">
           <Routes>
@@ -151,6 +157,8 @@ export function App() {
             <Route path="/log" element={<LogPage />} />
             <Route path="/stats" element={<Navigate to="/log" replace />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/users/:id/log" element={<AdminUserLog />} />
             <Route path="/reel/:mediaId?" element={<ClipsPage />} />
             <Route path="/friends" element={<ChatPage />} />
             <Route path="/friends/chat/:id" element={<ChatPage />} />

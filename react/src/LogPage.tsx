@@ -20,7 +20,7 @@ import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
 import { useSession } from "./session";
-import { DisciplineToggle } from "./ui";
+import { DisciplineToggle, Dropdown } from "./ui";
 
 // Port of js/views/climbingLog.js: the send table (filters, sorting, delete) and the stats charts.
 const DISC_KEY = "matchbook_beta_discipline";
@@ -35,7 +35,7 @@ type SortField = "completedAt" | "area" | "holdColor" | "officialGrade" | "estim
 const EMPTY = { officialGrade: "", holdType: "", holdColor: "", tag: "", area: "", from: "", to: "" };
 
 // Own log by default; with userId it shows a friend's log (read-only, no delete).
-export function LogPage({ userId, title, backTo }: { userId?: string; title?: string; backTo?: string } = {}) {
+export function LogPage({ userId, title, backTo, adminPassword }: { userId?: string; title?: string; backTo?: string; adminPassword?: string } = {}) {
   const { user: me } = useSession();
   const uid = userId ?? me.id;
   const own = uid === me.id;
@@ -49,7 +49,7 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
   const [confirm, setConfirm] = useState<LogEntry | null>(null);
   const [msg, setMsg] = useState("");
 
-  const logQ = useQuery({ queryKey: ["log", uid], queryFn: () => api.log(uid) });
+  const logQ = useQuery({ queryKey: ["log", uid, !!adminPassword], queryFn: () => api.log(uid, adminPassword) });
   const all = logQ.data || [];
   const setDiscipline = (d: Discipline) => { localStorage.setItem(DISC_KEY, d); setDisc(d); setF({ ...f, officialGrade: "", area: "" }); }; // grade and area only make sense within one discipline
 
@@ -108,14 +108,12 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
         {mode === "table" ? (
           <>
             <div className="filters-bar">
-              <select aria-label="Grade" value={f.officialGrade} onChange={(e) => setF({ ...f, officialGrade: e.target.value })}>
-                <option value="">Grade</option>
-                {Array.from({ length: maxGradeFor(discipline) + 1 }, (_, g) => <option key={g} value={g}>{gradeScaleLabel(g, discipline)}</option>)}
-              </select>
-              <select aria-label="Hold type" value={f.holdType} onChange={(e) => setF({ ...f, holdType: e.target.value })}><option value="">Hold Type</option>{HOLD_TYPES.map((h: string) => <option key={h}>{h}</option>)}</select>
-              <select aria-label="Color" value={f.holdColor} onChange={(e) => setF({ ...f, holdColor: e.target.value })}><option value="">{discipline === "rope" ? "Tape" : "Hold"} Color</option>{HOLD_COLORS.map((c: string) => <option key={c}>{c}</option>)}</select>
-              <select aria-label="Style" value={f.tag} onChange={(e) => setF({ ...f, tag: e.target.value })}><option value="">Style</option>{tagNames.map((t) => <option key={t}>{t}</option>)}</select>
-              <select aria-label="Area" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })}><option value="">Area</option>{(areasFor(discipline) as { id: string; name: string }[]).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+              <Dropdown title="Grade" none="Clear" placeholder="Grade" value={f.officialGrade} onChange={(v) => setF({ ...f, officialGrade: v })}
+                options={Array.from({ length: maxGradeFor(discipline) + 1 }, (_, g) => ({ value: String(g), label: gradeScaleLabel(g, discipline) }))} />
+              <Dropdown title="Hold type" none="Clear" placeholder="Hold Type" value={f.holdType} onChange={(v) => setF({ ...f, holdType: v })} options={HOLD_TYPES.map((h: string) => ({ value: h, label: h }))} />
+              <Dropdown title={`${discipline === "rope" ? "Tape" : "Hold"} color`} none="Clear" placeholder={`${discipline === "rope" ? "Tape" : "Hold"} Color`} value={f.holdColor} onChange={(v) => setF({ ...f, holdColor: v })} options={HOLD_COLORS.map((c: string) => ({ value: c, label: c }))} />
+              <Dropdown title="Style" none="Clear" placeholder="Style" value={f.tag} onChange={(v) => setF({ ...f, tag: v })} options={tagNames.map((t) => ({ value: t, label: t }))} />
+              <Dropdown title="Area" none="Clear" placeholder="Area" value={f.area} onChange={(v) => setF({ ...f, area: v })} options={(areasFor(discipline) as { id: string; name: string }[]).map((s) => ({ value: s.id, label: s.name }))} />
               <DateTimePicker label="From" value={f.from ? dayjs(f.from) : null} maxDateTime={f.to ? dayjs(f.to) : undefined}
                 onChange={(v) => setF({ ...f, from: v?.isValid() ? v.toISOString() : "" })} slotProps={{ textField: { size: "small" }, actionBar: { actions: ["clear", "accept"] } }} />
               <DateTimePicker label="To" value={f.to ? dayjs(f.to) : null} minDateTime={f.from ? dayjs(f.from) : undefined}
@@ -140,6 +138,7 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
                     <span className="list-route-cell">
                       <span className="list-bubble rope" style={{ background: HOLD_COLOR_HEX[d.holdColor as keyof typeof HOLD_COLOR_HEX], color: HOLD_COLOR_TEXT[d.holdColor as keyof typeof HOLD_COLOR_TEXT] }} title={d.holdColor}>{formatGrade(d.officialGrade ?? null, discipline)}</span>
                       {e.flash && <span title="Flashed">⚡</span>}
+                      {e.project && <span className="project-tag" title="Completed as a project">PROJECT</span>}
                     </span>
                     <span className="list-hold">{areaName(d.wallSection) || "—"}{!e.route && <span className="badge-soft">retired</span>}</span>
                     <span>{formatGrade(d.officialGrade ?? null, discipline)}</span>
@@ -153,7 +152,7 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
             </section>
           </>
         ) : (
-          <StatsView userId={uid} discipline={discipline} entries={all} />
+          <StatsView userId={uid} adminPassword={adminPassword} discipline={discipline} entries={all} />
         )}
       </VStack>
 
@@ -172,8 +171,8 @@ export function LogPage({ userId, title, backTo }: { userId?: string; title?: st
   );
 }
 
-function StatsView({ userId, discipline, entries }: { userId: string; discipline: Discipline; entries: LogEntry[] }) {
-  const statsQ = useQuery({ queryKey: ["stats", userId], queryFn: () => api.stats(userId) });
+function StatsView({ userId, adminPassword, discipline, entries }: { userId: string; adminPassword?: string; discipline: Discipline; entries: LogEntry[] }) {
+  const statsQ = useQuery({ queryKey: ["stats", userId, !!adminPassword], queryFn: () => api.stats(userId, adminPassword) });
   const [modes, setModes] = useState<Record<"grade" | "est" | "area" | "style", ChartMode>>({ grade: "bar", est: "bar", area: "bar", style: "bar" });
   const [offset, setOffset] = useState(0);
   const [scatter, setScatter] = useState(false);

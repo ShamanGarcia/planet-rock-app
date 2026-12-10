@@ -1271,6 +1271,7 @@ class Handler(BaseHTTPRequestHandler):
         entry = {
             "id": uid("log"), "userId": user["id"], "routeId": route_id, "completedAt": now_iso(),
             "flash": bool(body.get("flash")),
+            "project": bool(body.get("project")),  # the climber was working this route as a project when they sent it
             "snapshot": {
                 "holdColor": route["holdColor"], "holdType": route["holdType"],
                 "officialGrade": route["officialGrade"], "wallSection": route.get("wallSection"),
@@ -1279,6 +1280,8 @@ class Handler(BaseHTTPRequestHandler):
             },
         }
         DB["climbingLog"].append(entry)
+        if entry["project"]:  # sending a project finishes it: it leaves the user's project list, the log keeps the tag
+            user["projectIds"] = [i for i in (user.get("projectIds") or []) if i != route_id]
 
         media = None
         if body.get("mediaDataUrl"):

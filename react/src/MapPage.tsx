@@ -21,6 +21,8 @@ import { Px } from "./Px";
 import { usePlaySendCounter } from "./SendCounter";
 import { useSession } from "./session";
 import { DisciplineToggle } from "./ui";
+import { useAdmin } from "./admin";
+import { ResetWallModal } from "./Modal";
 
 // Port of js/views/gymMap.js. Same model: a fixed 1000px-wide canvas whose zones and markers are
 // 0-100 percentages, moved by one CSS transform (pan, zoom, quarter-turn rotation) set straight on the DOM so a
@@ -76,6 +78,10 @@ export function MapPage() {
   const [layersOpen, setLayersOpen] = useState(false);
   const [newsOpen, setNewsOpen] = useState(false);
   const [, setNewsTick] = useState(0);
+  const admin = useAdmin();
+  const [moving, setMoving] = useState(false); // admin: drag routes to new spots
+  const movingRef = useRef(false);
+  const [resetting, setResetting] = useState(false);
   const [pvOpen, setPvOpen] = useState(false); // Log Send tapped once: Flash + camera are showing
   const [pvFlash, setPvFlash] = useState(false);
   const [pvFile, setPvFile] = useState<File | null>(null);
@@ -90,10 +96,14 @@ export function MapPage() {
   const fitScale = useRef(1);
   const panMoved = useRef(false);
   const selectedRef = useRef<string | null>(null);
+  const pvOpenRef = useRef(false);
+  const baseH = useRef(0);
   const zoomedRef = useRef<string | null>(null);
   const dims = useRef({ H: heightFor(discipline), discipline });
   dims.current = { H: heightFor(discipline), discipline };
   selectedRef.current = selectedId;
+  pvOpenRef.current = pvOpen;
+  movingRef.current = moving;
   zoomedRef.current = zoomed;
 
   const filters = filtersBy[discipline];
@@ -128,7 +138,9 @@ export function MapPage() {
     const m = canvas.querySelector<HTMLElement>(`.route-marker[data-route-id="${id}"]`);
     if (!m) return;
     const v = vp.getBoundingClientRect(), r = m.getBoundingClientRect();
-    const cw = card.offsetWidth, ch = card.offsetHeight;
+    const cw = card.offsetWidth;
+    if (!pvOpenRef.current) baseH.current = card.offsetHeight; // the card's height with the Flash/camera row folded away
+    const ch = baseH.current || card.offsetHeight;          // placed by that height, so opening the row grows it downward only
     let left = r.left + r.width / 2 - v.left - cw / 2;
     left = clamp(left, 18, Math.max(18, v.width - cw - 18));
     let top = r.top - v.top - ch - 10;
@@ -273,6 +285,7 @@ export function MapPage() {
     const onWheel = (e: WheelEvent) => { e.preventDefault(); stopGlide(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.1 : 0.9); };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (movingRef.current && (e.target as HTMLElement).closest(".route-marker")) return; // a press on a route drags the route, not the map
       stopGlide(); vx = vy = 0;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size > 1) { dragging = false; panMoved.current = true; return; }
@@ -354,10 +367,11 @@ export function MapPage() {
     select(r);
   };
   const select = (r: Route) => { setNewId(null); setSelectedId(r.id); };
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["routes", gymId] }); qc.invalidateQueries({ queryKey: ["log", user.id] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["routes", gymId] }); qc.invalidateQueries({ queryKey: ["log", user.id] }); qc.invalidateQueries({ queryKey: ["me", user.id] }); };
+  const isProj = (id: string) => !!meQ.data?.projectIds?.includes(id);
   const logSend = async (r: Route, flash: boolean) => {
     try {
-      await api.logSend(r.id, flash);
+      await api.logSend(r.id, flash, isProj(r.id)); // a project is finished by sending it
       say(flash ? "Flash logged" : "Send logged");
       refresh();
       playCounter(user.id);
@@ -369,7 +383,7 @@ export function MapPage() {
     if (!selected || pvBusy) return;
     setPvBusy(true);
     try {
-      const { entry } = await api.logSend(selected.id, pvFlash);
+      const { entry } = await api.logSend(selected.id, pvFlash, isProj(selected.id));
       say(pvFlash ? "Flash logged" : "Send logged");
       refresh();
       playCounter(user.id);
@@ -403,6 +417,46 @@ export function MapPage() {
     if (sid) zoomTo(sid);
   }
 
+  // Admin MOVE: press (long-press on touch) and drag a route; on release it is saved at the new spot, in whatever wall it landed.
+  const drag = useRef<{ id: string; sx: number; sy: number; l: number; t: number; armed: boolean; moved: boolean; timer: number } | null>(null);
+  const dragDown = (e: React.PointerEvent<HTMLDivElement>, r: Route) => {
+    if (!movingRef.current) return;
+    const el = e.currentTarget;
+    clearTimeout(drag.current?.timer);
+    drag.current = { id: r.id, sx: e.clientX, sy: e.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top), armed: false, moved: false, timer: 0 };
+    try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+    const arm = () => { if (drag.current) { drag.current.armed = true; el.classList.add("selected"); } };
+    if (e.pointerType === "mouse") arm(); else drag.current.timer = window.setTimeout(arm, 500);
+  };
+  const dragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.armed) { if (Math.abs(e.clientX - d.sx) > 8 || Math.abs(e.clientY - d.sy) > 8) clearTimeout(d.timer); return; }
+    const [nx, ny] = clientToMap(e.clientX, e.clientY), [fx, fy] = clientToMap(d.sx, d.sy);
+    if (Math.abs(nx - fx) > 0.3 || Math.abs(ny - fy) > 0.3) d.moved = true;
+    e.currentTarget.style.left = `${clamp(d.l + nx - fx, 0, 100)}%`;
+    e.currentTarget.style.top = `${clamp(d.t + ny - fy, 0, 100)}%`;
+  };
+  const dragUp = async (e: React.PointerEvent<HTMLDivElement>, r: Route) => {
+    const d = drag.current, el = e.currentTarget;
+    drag.current = null;
+    if (!d) return;
+    clearTimeout(d.timer);
+    if (!d.armed) return;
+    el.classList.remove("selected");
+    if (!d.moved) return;
+    const mx = clamp(parseFloat(el.style.left), 0, 100), my = clamp(parseFloat(el.style.top), 0, 100);
+    const sid = findWallSectionAt(mx, my, discipline) as string | null;
+    const snapBack = () => { el.style.left = `${r.mapX}%`; el.style.top = `${r.mapY}%`; };
+    if (discipline === "rope" && (sid === CAVE_ID) !== (disciplineOf(r) === "boulder")) {
+      say(disciplineOf(r) === "boulder" ? "Cave problems stay in the Cave" : "Rope routes can't go in the Cave", 2200); snapBack(); return;
+    }
+    try { await api.updateRoute(r.id, { mapX: mx, mapY: my, ...(sid ? { wallSection: sid } : {}) }); say("Route moved"); refresh(); }
+    catch { say("Couldn't move that route", 2200); snapBack(); }
+  };
+  const toggleMove = () => { setMoving((m) => !m); setPlacing(false); setSelectedId(null); };
+  useEffect(() => { if (viewMode === "list" || placing) setMoving(false); }, [viewMode, placing]);
+
   // Add Route: tap the wall where the route starts, then fill in the form.
   function place(e: React.MouseEvent) {
     const [mx, my] = clientToMap(e.clientX, e.clientY).map((n) => clamp(n, 0, 100)) as [number, number];
@@ -416,7 +470,8 @@ export function MapPage() {
   const H = heightFor(discipline);
   const dim = (id: string | null) => (zoomed && id !== zoomed ? "dimmed" : "");
   const filtered = filtersActive(filters, discipline);
-  const hint = placing ? "Tap the wall where the route starts to place it"
+  const hint = moving ? "Press and drag a route to reposition it — long-press on mobile"
+    : placing ? "Tap the wall where the route starts to place it"
     : heat ? (heat === "completed" ? "Color shows total completions · pale = fewest, dark = most" : "Color shows difficulty · pale = easiest, dark = hardest") : "";
 
   return (
@@ -439,7 +494,10 @@ export function MapPage() {
             <button type="button" className={`tool ${layersOpen ? "active" : ""}`} aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(!layersOpen)}><Px name="layer" /></button>
           </div>
           <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title={viewMode === "map" ? "List view" : "Map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name={viewMode === "list" ? "mapPin" : "list"} /></button>
-          <button type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}><Px name="news" />{unreadNews(user.id) > 0 && <span className="badge-dot">{unreadNews(user.id)}</span>}</button>
+          <AnimatePresence>{unreadNews(user.id) > 0 && (
+            <motion.button key="news" type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}
+              initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.18 } }}><Px name="news" /><span className="badge-dot">{unreadNews(user.id)}</span></motion.button>
+          )}</AnimatePresence>
         </div>
         {filtered && <Button size="sm" variant="ghost" label="Clear filters" onClick={() => setFilters(defaultFilters(discipline))} />}
       </div>
@@ -498,15 +556,17 @@ export function MapPage() {
             return (
               <div
                 key={r.id}
-                className={`route-marker ${rope ? "rope" : ""} ${done ? "completed" : ""} ${r.id === selectedId ? "selected" : ""} ${r.id === litId ? "lit" : ""} ${r.id === newId ? "new" : ""} ${dim(findWallSectionAt(r.mapX, r.mapY, discipline))}`}
+                className={`route-marker ${moving ? "movable" : ""} ${rope ? "rope" : ""} ${done ? "completed" : ""} ${r.id === selectedId ? "selected" : ""} ${r.id === litId ? "lit" : ""} ${r.id === newId ? "new" : ""} ${dim(findWallSectionAt(r.mapX, r.mapY, discipline))}`}
                 style={{ left: `${r.mapX}%`, top: `${r.mapY}%`, background: look.bg, color: look.color }}
                 data-route-id={r.id}
                 data-hold={look.hold}
                 role="button"
                 tabIndex={0}
                 aria-label={`${routeLabel(r)}, ${r.holdType}, ${done ? "completed" : "not yet completed"}`}
-                onClick={() => { if (!panMoved.current && !placing && !randomRunning) tapMarker(r); }}
-                onKeyDown={(e) => { if (e.key === "Enter" && !placing && !randomRunning) tapMarker(r); }}
+                onClick={() => { if (!panMoved.current && !placing && !moving && !randomRunning) tapMarker(r); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && !placing && !moving && !randomRunning) tapMarker(r); }}
+                onPointerDown={(e) => dragDown(e, r)} onPointerMove={dragMove} onPointerUp={(e) => dragUp(e, r)} onPointerCancel={(e) => { clearTimeout(drag.current?.timer); drag.current = null; e.currentTarget.classList.remove("selected"); }}
+                onContextMenu={(e) => { if (moving) e.preventDefault(); }}
               >
                 <span className="marker-grade">{look.label}</span>
               </div>
@@ -522,6 +582,15 @@ export function MapPage() {
         </div>
 
         <button type="button" className={`add-route-btn ${placing ? "cancel" : ""}`} aria-label={placing ? "Cancel adding a route" : "Add route"} title="Add route" onClick={() => { setPlacing(!placing); setSelectedId(null); }}>{placing ? "Cancel" : <Px name="addRoute" size={32} />}</button>
+        {admin && !placing && viewMode === "map" && (
+          <div className="admin-map-tools">
+            <button type="button" className={`move-btn ${moving ? "on" : ""}`} aria-pressed={moving} aria-label={moving ? "Cancel moving routes" : "Move routes"} title={moving ? "Cancel" : "Move routes"} onClick={toggleMove}><Px name="move" size={30} /></button>
+            <AnimatePresence>{zoomed && (
+              <motion.button key="reset" type="button" className="reset-btn" onClick={() => setResetting(true)}
+                initial={{ opacity: 0, scale: 0.8, x: -8 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.14 } }}>RESET</motion.button>
+            )}</AnimatePresence>
+          </div>
+        )}
         {hint && <div className="map-hint">{hint}</div>}
 
         <AnimatePresence>
@@ -534,13 +603,15 @@ export function MapPage() {
               <small>{selected.holdType}</small>
             </button>
             <button type="button" className="preview-send" disabled={pvBusy} onClick={() => (pvOpen ? confirmSend() : setPvOpen(true))}><span key={pvBusy ? "busy" : pvOpen ? "send" : "log"} className="swap-text">{pvBusy ? "Logging…" : pvOpen ? "Send it" : "Log Send"}</span></button>
-            {pvOpen && (
+            <AnimatePresence initial={false}>{pvOpen && (
+              <motion.div key="extra" className="preview-extra-wrap" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1, transition: { duration: 0.22, ease: EASE_OUT } }} exit={{ height: 0, opacity: 0, transition: { duration: 0.16, ease: EASE_OUT } }}>
               <div className="preview-extra">
                 <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => { setPvFile(e.target.files?.[0] || null); e.target.value = ""; }} />
                 <button type="button" className={`mini-btn ${pvFile ? "on" : ""}`} aria-label={pvFile ? `Attached: ${pvFile.name}` : "Add a photo or video"} title={pvFile ? pvFile.name : "Add a photo or video"} onClick={() => fileRef.current?.click()}><Camera width={22} height={22} /></button>
                 <button type="button" className={`mini-btn ${pvFlash ? "on" : ""}`} aria-pressed={pvFlash} aria-label="Flash" title="Flash" onClick={() => setPvFlash(!pvFlash)}><Px name="flash" /></button>
               </div>
-            )}
+              </motion.div>
+            )}</AnimatePresence>
           </motion.div>
         )}
         </AnimatePresence>
@@ -559,6 +630,8 @@ export function MapPage() {
 
       <AnimatePresence>{toast && <motion.div key="toast" className="toast" role="status" exit={{ opacity: 0, y: 12, transition: { duration: 0.17, ease: EASE_OUT } }}>{toast}</motion.div>}</AnimatePresence>
 
+      <ResetWallModal open={resetting} onClose={() => setResetting(false)} wallName={(sections.find((s) => s.id === zoomed) as { name?: string } | undefined)?.name || "this wall"}
+        onReset={async (key) => { const res = await api.resetWall(gymId, zoomed!, key); say(`Removed ${res.removed} route${res.removed === 1 ? "" : "s"}`, 2400); setSelectedId(null); refresh(); qc.invalidateQueries({ queryKey: ["gyms"] }); }} />
       <NewsSheet userId={user.id} isOpen={newsOpen} onClose={() => setNewsOpen(false)} onChange={() => setNewsTick((n) => n + 1)} />
       <FilterSheet isOpen={filterOpen} onClose={() => setFilterOpen(false)} discipline={discipline} filters={filters} onChange={setFilters} tags={tagsQ.data || []} />
       <AddRouteSheet

@@ -7,7 +7,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { CLIMB_TYPES, HOLD_TYPES, formatGrade } from "@legacy/data/constants.js";
 import { api, type Route, type Tag } from "./api";
 import type { Discipline } from "./filters";
-import { Chip, ColorChips, GradeSelect } from "./ui";
+import { Chip, ColorChips, GradePick } from "./ui";
 
 // Port of js/components/addRoute.js: pick color, hold type, grade and tags for a spot the climber tapped.
 // (Attaching a photo on creation isn't ported yet; photos still upload from the main site.)
@@ -81,7 +81,7 @@ export function AddRouteSheet({ placement, gymId, tags, onClose, onCreated }: Pr
           </div>
         )}
         <label><Text type="label">Official grade (optional)</Text>
-          <GradeSelect discipline={d} value={grade} none="Ungraded" label="Official grade" onChange={setGrade} />
+          <GradePick discipline={d} value={grade} none="Ungraded" title="Official grade" onChange={setGrade} />
         </label>
         <Text type="label">Tags</Text>
         <div className="chip-row">{allNames.map((n) => <Chip key={n} active={picked.includes(n)} onClick={() => setPicked(toggle(picked, n))}>{n}</Chip>)}</div>

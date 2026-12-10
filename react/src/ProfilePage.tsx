@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -11,7 +11,9 @@ import { HOLD_TYPES, gradeScaleLabel, formatGrade } from "@legacy/data/constants
 import { compressImageFile } from "@legacy/utils.js";
 import { api, type User, type UserStats } from "./api";
 import { useSession } from "./session";
-import { Avatar, Chip } from "./ui";
+import { Avatar, Chip, Dropdown, ColorPicker } from "./ui";
+import { ADMIN_PASSWORD, unlockAdmin } from "./admin";
+import { PasswordModal } from "./Modal";
 
 // Where the in-app "Send a suggestion" note goes (same address as the legacy site).
 const SUGGESTION_EMAIL = "shamangarc@gmail.com";
@@ -55,6 +57,9 @@ export function ProfilePage() {
   const [f, setF] = useState({ name: "", age: "", hometown: "", since: "", shoe: "", hold: "", grade: "" });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [askAdmin, setAskAdmin] = useState(false);
+  const saveTimer = useRef<number>(0);
+  const nav = useNavigate();
   const statsQ = useQuery({ queryKey: ["stats", user.id], queryFn: () => api.stats(user.id) });
 
   const shownUser = { ...user, profilePicture: photo === undefined ? user.profilePicture : photo || null };
@@ -64,6 +69,13 @@ export function ProfilePage() {
   const patch = async (p: Record<string, unknown>) => {
     try { setUser(await api.updateUser(user.id, p)); } catch (e) { setMsg((e as Error).message); }
   };
+
+  // The whole app follows the accent color as you pick it; the save is debounced so dragging doesn't spam the server.
+  function pickAccent(hex: string) {
+    setUser({ ...user, accentColor: hex });
+    clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => { api.updateUser(user.id, { accentColor: hex }).catch((e) => setMsg((e as Error).message)); }, 400);
+  }
 
   function startEdit() {
     setF({
@@ -125,16 +137,20 @@ export function ProfilePage() {
                   {(photo ?? user.profilePicture) && <Chip onClick={() => setPhoto("")}>Remove Photo</Chip>}
                 </HStack>
                 <TextInput label="Name" value={f.name} onChange={(v) => setF({ ...f, name: v })} />
+                <div className="picker-scope">
+                  <Text weight="semibold">Accent color</Text>
+                  <ColorPicker color={user.accentColor || "#bf2c37"} onChange={pickAccent} />
+                </div>
                 <div className="form-grid">
                   <label>Age<input type="number" min={0} max={120} value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} /></label>
                   <TextInput label="Hometown" value={f.hometown} onChange={(v) => setF({ ...f, hometown: v })} />
                   <label>Climbing Since<input type="date" value={f.since} onChange={(e) => setF({ ...f, since: e.target.value })} /></label>
                   <TextInput label="Climbing Shoe" value={f.shoe} onChange={(v) => setF({ ...f, shoe: v })} />
                   <label>Favorite Hold Type
-                    <select value={f.hold} onChange={(e) => setF({ ...f, hold: e.target.value })}><option value="">—</option>{HOLD_TYPES.map((h: string) => <option key={h}>{h}</option>)}</select>
+                    <Dropdown title="Favorite hold type" none="None" placeholder="—" value={f.hold} onChange={(v) => setF({ ...f, hold: v })} options={HOLD_TYPES.map((h: string) => ({ value: h, label: h }))} />
                   </label>
                   <label>Highest Grade Achieved
-                    <select value={f.grade} onChange={(e) => setF({ ...f, grade: e.target.value })}><option value="">—</option>{Array.from({ length: 13 }, (_, g) => <option key={g} value={g}>{gradeScaleLabel(g)}</option>)}</select>
+                    <Dropdown title="Highest grade" none="None" placeholder="—" value={f.grade} onChange={(v) => setF({ ...f, grade: v })} options={Array.from({ length: 13 }, (_, g) => ({ value: String(g), label: gradeScaleLabel(g) }))} />
                   </label>
                 </div>
                 <Text color="secondary">All fields are optional.</Text>
@@ -174,10 +190,13 @@ export function ProfilePage() {
               </div>
             </div>
             <Button variant="secondary" label="Send a Suggestion" onClick={suggest} />
+            <Button variant="secondary" label="Admin Controls" onClick={() => setAskAdmin(true)} />
           </VStack>
         </section>
 
         <Button variant="secondary" label="Log Out" onClick={logout} />
+        <PasswordModal open={askAdmin} onClose={() => setAskAdmin(false)} title="Admin Controls" message="Enter the admin password to continue." expected={ADMIN_PASSWORD} confirmLabel="UNLOCK"
+          onConfirm={() => { unlockAdmin(); nav("/admin"); }} />
       </VStack>
     </div>
   );

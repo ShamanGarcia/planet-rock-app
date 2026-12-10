@@ -15,7 +15,7 @@ import { addedAgo } from "@legacy/utils.js";
 import { api, mediaUrl, type Route } from "./api";
 import { RadarChart } from "./charts";
 import { useSession } from "./session";
-import { Chip, ColorChips, GradePick } from "./ui";
+import { Chip, ColorChips, Dropdown, GradePick } from "./ui";
 import { Px } from "./Px";
 import { usePlaySendCounter } from "./SendCounter";
 
@@ -80,7 +80,8 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
     if (d!.mySends > 0 && !flash) { setSentClicks((n) => n + 1); return; }
     if (!armed) { setArmed(true); return; }
     try {
-      await api.logSend(r!.id, flash);
+      await api.logSend(r!.id, flash, isProject); // sending a project finishes it
+      qc.invalidateQueries({ queryKey: ["me", user.id] });
       qc.invalidateQueries({ queryKey: ["log", user.id] });
       qc.invalidateQueries({ queryKey: ["stats", user.id] });
       onChanged();
@@ -107,7 +108,7 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
               <Text color="secondary">{addedAgo(r.createdAt)}{!r.active && " · Retired"}</Text>
             </div>
             <div className="drawer-tools">
-              <button type="button" className={`mini-btn ${isProject ? "starred" : ""}`} aria-pressed={isProject} aria-label="Mark as a project" title="Project" onClick={toggleProject}><Px name="star" /></button>
+              <button type="button" className={`mini-btn project-btn ${isProject ? "on" : ""}`} aria-pressed={isProject} aria-label="Mark as a project" title="Project" onClick={toggleProject}><span className="pb-text">PROJECT</span><Px name="star" /></button>
               <input ref={vidRef} type="file" accept="video/*,image/*" hidden onChange={(e) => { addMedia(e.target.files?.[0]); e.target.value = ""; }} />
               <button type="button" className="mini-btn" aria-label="Add a video" title="Add a video" disabled={uploading} onClick={() => vidRef.current?.click()}><Px name="video" /></button>
               <button type="button" className={`mini-btn ${panel === "gallery" ? "on" : ""}`} aria-label={`Gallery${mediaQ.data?.length ? ` (${mediaQ.data.length})` : ""}`} title="Gallery" onClick={() => setPanel(panel === "gallery" ? "none" : "gallery")}><Px name="gallery" /></button>
@@ -148,10 +149,7 @@ export function RouteDetail({ routeId, onClose, onChanged }: Props) {
             {!d.tagDetails.length && !(rope && r.climbTypes?.length) && <Text color="secondary">No tags yet — be the first to add one.</Text>}
           </div>
           <div className="add-tag-row">
-            <select aria-label="Add existing tag" value={tagPick} onChange={(e) => setTagPick(e.target.value)}>
-              <option value="">Add existing tag…</option>
-              {availableTags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
+            <Dropdown title="Add existing tag" placeholder="Add existing tag…" value={tagPick} onChange={setTagPick} options={availableTags.map((t) => ({ value: t.id, label: t.name }))} />
             <input aria-label="Propose a new tag" placeholder="Or propose a new tag…" value={tagNew} onChange={(e) => setTagNew(e.target.value)} />
             <Button size="sm" variant="secondary" label="Add" onClick={addTag} />
           </div>

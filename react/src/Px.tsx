@@ -21,9 +21,11 @@ import navLog from "./icons/nav-climbing-log.svg";
 import navClips from "./icons/nav-clips.svg";
 import navFriends from "./icons/nav-friends.svg";
 import navProfile from "./icons/nav-profile.svg";
+import navAdmin from "./icons/nav-admin.svg";
+import move from "./icons/move.svg";
 
 // The Streamline pixel icons, drawn as a CSS mask so they take the surrounding text color (light and dark theme).
-const URLS = { addRoute, check, dice, expand, filter, flash, gallery, layer, list, news, rotate, star, thermo, video, wrench, zoomIn, zoomOut, mapPin, navMap, navLog, navClips, navFriends, navProfile };
+const URLS = { addRoute, check, dice, expand, filter, flash, gallery, layer, list, news, rotate, star, thermo, video, wrench, zoomIn, zoomOut, mapPin, navMap, navLog, navClips, navFriends, navProfile, navAdmin, move };
 export type PxName = keyof typeof URLS;
 
 export function Px({ name, size = 22 }: { name: PxName; size?: number }) {

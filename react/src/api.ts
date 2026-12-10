@@ -64,9 +64,12 @@ export interface Route {
   tags: string[]; climbTypes?: string[]; routeTitle?: string; active: boolean; createdAt?: string;
 }
 export interface LogEntry {
-  id: string; routeId: string; flash?: boolean; completedAt: string;
+  id: string; routeId: string; flash?: boolean; project?: boolean; completedAt: string;
   route: Route | null; snapshot?: Partial<Route> | null; estimatedGrade: number | null; topTags: { name: string }[];
 }
+export interface AdminUser { id: string; name: string; email: string; createdAt: string }
+export interface AdminStats { totalUsers: number; usersThisWeek: number; totalSends: number; sendsThisWeek: number; signupDates: string[] }
+export interface AdminFeedItem { id: string; userName: string; completedAt: string; flash: boolean; snapshot: Partial<Route> }
 export interface DisciplineStats {
   totalClimbs: number; highestGrade: number | null; gradeDistribution: number[]; estGradeDistribution: number[];
   areaDistribution: Record<string, number>; styleDistribution: { name: string; count: number }[];
@@ -103,9 +106,9 @@ export const api = {
   gyms: () => request<Gym[]>("GET", "/api/gyms"),
   routes: (gymId: string) => request<Route[]>("GET", `/api/routes?gymId=${encodeURIComponent(gymId)}`),
   routeDetail: (id: string) => request<RouteDetail>("GET", `/api/routes/${id}/detail`),
-  log: (userId: string) => request<LogEntry[]>("GET", `/api/users/${userId}/log`),
-  stats: (userId: string) => request<UserStats>("GET", `/api/users/${userId}/stats`),
-  logSend: (routeId: string, flash: boolean) => request<{ entry: { id: string } }>("POST", `/api/routes/${routeId}/log`, { flash }),
+  log: (userId: string, adminPassword?: string) => request<LogEntry[]>("GET", `/api/users/${userId}/log${adminPassword ? `?adminPassword=${encodeURIComponent(adminPassword)}` : ""}`),
+  stats: (userId: string, adminPassword?: string) => request<UserStats>("GET", `/api/users/${userId}/stats${adminPassword ? `?adminPassword=${encodeURIComponent(adminPassword)}` : ""}`),
+  logSend: (routeId: string, flash: boolean, project = false) => request<{ entry: { id: string } }>("POST", `/api/routes/${routeId}/log`, { flash, project }),
   estimate: (routeId: string, grade: number) => request("POST", `/api/routes/${routeId}/estimate`, { grade }),
   tags: () => request<Tag[]>("GET", "/api/tags"),
   addTag: (routeId: string, name: string) => request("POST", `/api/routes/${routeId}/tags`, { name }),
@@ -114,6 +117,14 @@ export const api = {
   createRoute: (payload: Record<string, unknown>) => request<Route>("POST", "/api/routes", payload),
   media: (routeId: string) => request<Media[]>("GET", `/api/routes/${routeId}/media`),
   me: (userId: string) => request<User & { projectIds?: string[] }>("GET", `/api/users/${userId}`),
+  // admin (the server checks the shared passwords too; see backend/server.py)
+  adminUsers: (pw: string) => request<AdminUser[]>("GET", `/api/admin/users?password=${encodeURIComponent(pw)}`),
+  adminStats: (pw: string) => request<AdminStats>("GET", `/api/admin/stats?password=${encodeURIComponent(pw)}`),
+  adminFeed: (pw: string) => request<AdminFeedItem[]>("GET", `/api/admin/feed?password=${encodeURIComponent(pw)}`),
+  adminDeleteUser: (id: string, password: string) => request("DELETE", `/api/admin/users/${id}`, { password }),
+  adminDeleteTag: (id: string, password: string) => request("DELETE", `/api/admin/tags/${id}`, { password }),
+  allRoutes: () => request<Route[]>("GET", "/api/routes?includeInactive=1"),
+  resetWall: (gymId: string, section: string, routesetterKey: string) => request<{ removed: number }>("POST", `/api/gyms/${gymId}/wall-sections/${section}/reset`, { routesetterKey }),
   setProjects: (userId: string, projectIds: string[]) => request("PATCH", `/api/users/${userId}`, { projectIds }),
   friends: () => request<User[]>("GET", "/api/friends"),
   deleteLog: (logId: string) => request("DELETE", `/api/log/${logId}`),
