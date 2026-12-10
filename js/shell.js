@@ -151,7 +151,13 @@ export async function renderShell(root) {
   // View Transitions API handles the before/after snapshotting itself,
   // no manual fade-out/fade-in choreography needed. Browsers without it
   // (a small minority) just get the instant swap as before.
+  const tabOrder = NAV_ITEMS.map((i) => i.hash);
+  let prevTab = tabOrder.indexOf(currentBase(location.hash || "#/map"));
   function renderRoute() {
+    // Pages slide in from the side of the tab you are heading toward.
+    const idx = tabOrder.indexOf(currentBase(location.hash || "#/map"));
+    document.documentElement.dataset.nav = idx < prevTab ? "back" : "fwd";
+    prevTab = idx;
     if (document.startViewTransition) {
       // .ready rejects (AbortError) when a transition is superseded by a
       // newer one — expected on a fast double tap between tabs, not a bug.

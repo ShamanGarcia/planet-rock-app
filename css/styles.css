@@ -1147,3 +1147,51 @@ button.grade-badge{ border:none; }
 /* Streamline pixel icons as masks (map page). */
 .px{ display:inline-block; flex:none; background:currentColor; image-rendering:pixelated;
   -webkit-mask-size:contain; mask-size:contain; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-position:center; mask-position:center; }
+
+/* ===== Motion ===== */
+/* Sliding toggle highlight (js/animations.js). The active button goes transparent; the pill carries the color. */
+.mode-toggle, .view-toggle{ position:relative; }
+.tg-pill{ position:absolute; top:0; bottom:0; left:0; width:0; border-radius:inherit; z-index:0; pointer-events:none;
+  transition:left .32s var(--ease-out), width .32s var(--ease-out), opacity .15s; }
+.mode-toggle > .tg-pill{ top:3px; bottom:3px; border-radius:999px; background:#fff; box-shadow:var(--pr-shadow); }
+.view-toggle > .tg-pill{ background:var(--pr-ink); }
+.mode-toggle.has-pill > button, .view-toggle.has-pill > button{ position:relative; z-index:1; transition:color .25s, transform .12s var(--ease-out); }
+.mode-toggle.has-pill > button:active, .view-toggle.has-pill > button:active{ transform:scale(.96); }
+.mode-toggle.has-pill > button.active{ background:transparent; box-shadow:none; }
+.view-toggle.has-pill > button.active{ background:transparent; }
+
+/* Page transition: only the content area moves; the nav and top bar stay put. */
+.content-area{ view-transition-name:page; }
+::view-transition-old(page), ::view-transition-new(page){ animation-duration:.28s; animation-timing-function:var(--ease-out); }
+::view-transition-old(page){ animation-name:page-out; animation-duration:.14s; animation-timing-function:ease-in; }
+::view-transition-new(page){ animation-name:page-in; }
+:root[data-nav="back"]::view-transition-new(page){ animation-name:page-in-back; }
+@keyframes page-out{ to{ opacity:0; transform:translateY(-6px); } }
+@keyframes page-in{ from{ opacity:0; transform:translateX(24px); } }
+@keyframes page-in-back{ from{ opacity:0; transform:translateX(-24px); } }
+
+/* Menus and popovers pop out from their anchor instead of snapping in. */
+.map-menu:not(.hidden){ animation:pop-down .22s var(--ease-out); transform-origin:top right; }
+.grade-popover{ animation:pop-down .18s var(--ease-out); transform-origin:top center; }
+@keyframes pop-down{ from{ opacity:0; transform:translateY(-8px) scale(.94); } }
+
+/* Press feedback and hover lift. */
+.btn, .chip, .icon-btn, .map-menu-btn, .heatmap-toggle-btn, .map-zoom-controls button{
+  transition:transform .15s var(--ease-out), background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .15s; }
+.btn:active, .chip:active, .icon-btn:active, .map-menu-btn:active, .heatmap-toggle-btn:active, .map-zoom-controls button:active{ transform:scale(.93); }
+@media (hover:hover){
+  .btn:hover, .map-menu-btn:hover, .heatmap-toggle-btn:hover, .map-zoom-controls button:hover{ transform:translateY(-1px); }
+  .btn:active, .map-menu-btn:active, .heatmap-toggle-btn:active, .map-zoom-controls button:active{ transform:scale(.93); }
+}
+.heatmap-toggle-btn.active{ animation:pop-ring .3s var(--ease-out); }
+@keyframes pop-ring{ 50%{ transform:scale(1.12); } }
+
+/* Nav: tabs ease between states and the icon bounces when it becomes active. */
+.sidebar a, .bottom-nav a{ transition:background-color .2s, color .2s; }
+.sidebar a.active .nav-icon, .bottom-nav a.active .nav-icon{ animation:nav-pop .4s var(--ease-out); }
+@keyframes nav-pop{ 40%{ transform:scale(1.18) translateY(-2px); } }
+
+/* Chips/toggles that flip state, list rows entering. */
+.chip.set-toggle{ transition:background-color .2s, color .2s, transform .15s var(--ease-out); }
+.log-list .swipe-row, .route-list-view .card, .friend-row{ animation:row-in .35s var(--ease-out) backwards; }
+@keyframes row-in{ from{ opacity:0; transform:translateY(8px); } }
