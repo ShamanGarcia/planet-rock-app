@@ -13,6 +13,7 @@ import { MapPage } from "./MapPage";
 import { LogPage } from "./LogPage";
 import { ProfilePage } from "./ProfilePage";
 import { Px } from "./Px";
+import { motion } from "motion/react";
 import { useSession } from "./session";
 import { SendCounterProvider } from "./SendCounter";
 import { ClipsPage } from "./ClipsPage";
@@ -88,7 +89,10 @@ function SideNav({ hidden }: { hidden: string[] }) {
   const badge = (convs.data?.reduce((n, c) => n + c.unread, 0) || 0) + (incoming.data?.length || 0);
   const item = (to: string, label: string, icon: ReactNode, count = 0) => (
     <NavLink to={to} aria-label={label} title={label}>
-      {icon}<span className="rail-label">{label}</span>{count > 0 && <span className="badge-dot">{count}</span>}
+      {({ isActive }) => <>
+        {isActive && <motion.span layoutId="nav-marker" className="nav-marker" transition={{ type: "spring", duration: 0.4, bounce: 0.15 }} />}
+        {icon}<span className="rail-label">{label}</span>{count > 0 && <span className="badge-dot">{count}</span>}
+      </>}
     </NavLink>
   );
   return (

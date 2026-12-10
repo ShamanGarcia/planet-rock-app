@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@astryxdesign/core/Button";
 import { Xmark, Camera } from "iconoir-react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   HOLD_COLOR_HEX, HOLD_COLOR_TEXT, aspectRatioFor, sectionsFor, sectionPolygons,
   disciplineOf, routeLabel, findWallSectionAt, mapOf, CAVE_ID,
@@ -49,6 +50,8 @@ function labelDir(s: Section, ox: number, oy: number, k: number): [number, numbe
   for (let i = 0; i < k; i++) [x, y] = [-y, x];
   return [x, y];
 }
+
+const EASE_OUT = [0.32, 0.72, 0, 1] as const; // matches --ease-out in app.css
 
 export function MapPage() {
   const { gymId, user } = useSession();
@@ -344,6 +347,12 @@ export function MapPage() {
     setRot(view.current.rot);
     if (zoomed) zoomTo(zoomed); else animate(fitToScreen);
   };
+  // A tap on a route outside the area you are viewing goes to that route's area first; a tap inside it opens the route (as on the old site).
+  const tapMarker = (r: Route) => {
+    const sid = findWallSectionAt(r.mapX, r.mapY, discipline) as string | null;
+    if (sid && sid !== zoomed) { setSelectedId(null); zoomTo(sid); return; }
+    select(r);
+  };
   const select = (r: Route) => { setNewId(null); setSelectedId(r.id); };
   const refresh = () => { qc.invalidateQueries({ queryKey: ["routes", gymId] }); qc.invalidateQueries({ queryKey: ["log", user.id] }); };
   const logSend = async (r: Route, flash: boolean) => {
@@ -413,22 +422,25 @@ export function MapPage() {
   return (
     <div className="map-page">
       <div className="map-topbar">
-        <DisciplineToggle value={discipline} onChange={setDiscipline} />
-        <span className="count">{routesQ.isLoading ? "Loading…" : routesQ.isError ? "Couldn't load routes" : `${matching.length} routes`}</span>
-        <span className="spacer" />
-        <div className="layers">
-          {layersOpen && (
-            <div className="layers-panel">
-              <button type="button" className={`tool ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" title="Filters" onClick={() => setFilterOpen(true)}><Px name="filter" /></button>
-              <button type="button" className={`tool ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" title="Completed climbs" onClick={() => setHeat(heat === "completed" ? null : "completed")}><Px name="check" /></button>
-              <button type="button" className={`tool ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" title="Difficulty" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}><Px name="thermo" /></button>
-              <button type="button" className="tool rainbow" aria-label="Random climb" title="Random climb" disabled={randomRunning} onClick={randomClimb}><Px name="dice" /></button>
-            </div>
-          )}
-          <button type="button" className={`tool ${layersOpen ? "active" : ""}`} aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(!layersOpen)}><Px name="layer" /></button>
+        <div className="discipline-bar">
+          <DisciplineToggle value={discipline} onChange={setDiscipline} />
+          <span className="count">{routesQ.isLoading ? "Loading…" : routesQ.isError ? "Couldn't load routes" : `${matching.length} routes`}</span>
         </div>
-        <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title={viewMode === "map" ? "List view" : "Map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name={viewMode === "list" ? "mapPin" : "list"} /></button>
-        <button type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}><Px name="news" />{unreadNews(user.id) > 0 && <span className="badge-dot">{unreadNews(user.id)}</span>}</button>
+        <div className="map-tools">
+          <div className="layers">
+            <AnimatePresence>{layersOpen && (
+              <motion.div key="panel" className="layers-panel" exit={{ opacity: 0, x: 8, transition: { duration: 0.12, ease: EASE_OUT } }}>
+                <button type="button" className={`tool ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" title="Filters" onClick={() => setFilterOpen(true)}><Px name="filter" /></button>
+                <button type="button" className={`tool ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" title="Completed climbs" onClick={() => setHeat(heat === "completed" ? null : "completed")}><Px name="check" /></button>
+                <button type="button" className={`tool ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" title="Difficulty" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}><Px name="thermo" /></button>
+                <button type="button" className="tool rainbow" aria-label="Random climb" title="Random climb" disabled={randomRunning} onClick={randomClimb}><Px name="dice" /></button>
+              </motion.div>
+            )}</AnimatePresence>
+            <button type="button" className={`tool ${layersOpen ? "active" : ""}`} aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(!layersOpen)}><Px name="layer" /></button>
+          </div>
+          <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title={viewMode === "map" ? "List view" : "Map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name={viewMode === "list" ? "mapPin" : "list"} /></button>
+          <button type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}><Px name="news" />{unreadNews(user.id) > 0 && <span className="badge-dot">{unreadNews(user.id)}</span>}</button>
+        </div>
         {filtered && <Button size="sm" variant="ghost" label="Clear filters" onClick={() => setFilters(defaultFilters(discipline))} />}
       </div>
 
@@ -493,8 +505,8 @@ export function MapPage() {
                 role="button"
                 tabIndex={0}
                 aria-label={`${routeLabel(r)}, ${r.holdType}, ${done ? "completed" : "not yet completed"}`}
-                onClick={() => { if (!panMoved.current && !placing && !randomRunning) select(r); }}
-                onKeyDown={(e) => { if (e.key === "Enter" && !placing && !randomRunning) select(r); }}
+                onClick={() => { if (!panMoved.current && !placing && !randomRunning) tapMarker(r); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && !placing && !randomRunning) tapMarker(r); }}
               >
                 <span className="marker-grade">{look.label}</span>
               </div>
@@ -512,8 +524,10 @@ export function MapPage() {
         <button type="button" className={`add-route-btn ${placing ? "cancel" : ""}`} aria-label={placing ? "Cancel adding a route" : "Add route"} title="Add route" onClick={() => { setPlacing(!placing); setSelectedId(null); }}>{placing ? "Cancel" : <Px name="addRoute" size={32} />}</button>
         {hint && <div className="map-hint">{hint}</div>}
 
+        <AnimatePresence>
         {selected && !placing && (
-          <div className={`route-preview ${meQ.data?.projectIds?.includes(selected.id) ? "project" : ""}`} ref={previewRef}>
+          <motion.div key="preview" className={`route-preview ${meQ.data?.projectIds?.includes(selected.id) ? "project" : ""}`} ref={previewRef}
+            exit={{ opacity: 0, filter: "blur(2px)", transition: { duration: 0.12, ease: EASE_OUT } }}>
             <button type="button" className="preview-close" aria-label="Close preview" onClick={() => setSelectedId(null)}><Xmark width={14} height={14} /></button>
             <button type="button" className="grade-badge" style={{ background: HOLD_COLOR_HEX[selected.holdColor as keyof typeof HOLD_COLOR_HEX], color: HOLD_COLOR_TEXT[selected.holdColor as keyof typeof HOLD_COLOR_TEXT] }} aria-label="Open route details" onClick={() => setDrawerId(selected.id)}>
               <strong>{gradeLabel(selected)}</strong>
@@ -527,8 +541,9 @@ export function MapPage() {
                 <button type="button" className={`mini-btn ${pvFlash ? "on" : ""}`} aria-pressed={pvFlash} aria-label="Flash" title="Flash" onClick={() => setPvFlash(!pvFlash)}><Px name="flash" /></button>
               </div>
             )}
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       {viewMode === "list" && (
@@ -542,7 +557,7 @@ export function MapPage() {
         </div>
       )}
 
-      {toast && <div className="toast" role="status">{toast}</div>}
+      <AnimatePresence>{toast && <motion.div key="toast" className="toast" role="status" exit={{ opacity: 0, y: 12, transition: { duration: 0.17, ease: EASE_OUT } }}>{toast}</motion.div>}</AnimatePresence>
 
       <NewsSheet userId={user.id} isOpen={newsOpen} onClose={() => setNewsOpen(false)} onChange={() => setNewsTick((n) => n + 1)} />
       <FilterSheet isOpen={filterOpen} onClose={() => setFilterOpen(false)} discipline={discipline} filters={filters} onChange={setFilters} tags={tagsQ.data || []} />

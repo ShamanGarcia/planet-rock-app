@@ -1,3 +1,4 @@
+import { animate, motion, useMotionValue } from "motion/react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
@@ -15,30 +16,31 @@ const SEND_AT = 80, FLASH_AT = 190; // px dragged
 
 function SwipeRow({ onSwipeLog, children }: { onSwipeLog: (flash: boolean) => void; children: ReactNode }) {
   const [dx, setDx] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const x = useMotionValue(0); // the row's offset: set live while dragging, released on a spring
   const st = useRef({ x: 0, y: 0, on: false, moved: false });
   const stage = dx >= FLASH_AT ? "flash" : dx >= SEND_AT ? "send" : "";
   const end = () => {
     if (!st.current.on) return;
-    st.current.on = false; setDragging(false);
+    st.current.on = false;
     if (dx >= FLASH_AT) onSwipeLog(true); else if (dx >= SEND_AT) onSwipeLog(false);
     setDx(0);
+    animate(x, 0, { type: "spring", visualDuration: 0.4, bounce: 0.2 });
   };
   return (
     <div className={`swipe-wrap ${stage}`}>
       <div className="swipe-bg" aria-hidden="true">{stage === "flash" ? <Px name="flash" size={30} /> : <span>Log Send</span>}</div>
-      <div className={`swipe-front ${dragging ? "dragging" : ""}`} style={{ transform: `translateX(${-dx}px)` }}
+      <motion.div className="swipe-front" style={{ x }}
         onPointerDown={(e) => { if (e.pointerType === "mouse" && e.button !== 0) return; st.current = { x: e.clientX, y: e.clientY, on: true, moved: false }; }}
         onPointerMove={(e) => {
           const t = st.current; if (!t.on) return;
           const mx = t.x - e.clientX, my = Math.abs(e.clientY - t.y);
-          if (!t.moved) { if (my > 10 && my > Math.abs(mx)) { t.on = false; return; } if (mx < 8) return; t.moved = true; setDragging(true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer gone */ } }
-          setDx(Math.max(0, Math.min(mx, 240)));
+          if (!t.moved) { if (my > 10 && my > Math.abs(mx)) { t.on = false; return; } if (mx < 8) return; t.moved = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer gone */ } }
+          const d = Math.max(0, Math.min(mx, 240)); setDx(d); x.set(-d);
         }}
         onPointerUp={end} onPointerCancel={end}
         onClickCapture={(e) => { if (st.current.moved) { e.stopPropagation(); e.preventDefault(); st.current.moved = false; } }}>
         {children}
-      </div>
+      </motion.div>
     </div>
   );
 }

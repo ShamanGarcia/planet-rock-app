@@ -277,7 +277,6 @@ html, body, button, input, select, textarea { font-family: "W95FA", system-ui, s
   .shell { flex-direction: column-reverse; }
   .side-nav { width: auto; flex-direction: row; justify-content: space-around; gap: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--color-border); overflow: visible; }
   .side-nav a { flex: 1; padding: 6px 2px; font-size: 10px; }
-  .side-nav a.active { box-shadow: inset 0 3px 0 #BF2C37; }
   .side-nav .badge-dot { top: 2px; right: 22%; }
 }
 html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -376,8 +375,6 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 .tool:active, .mini-btn:active, .zoom-controls button:active, .add-route-btn:active, .preview-send:active, .log-big:active, .flash-toggle:active, .chip:active, .grade-pop button:active, .side-nav a:active { transform: scale(.96); }
 /* the active tab marker slides in instead of popping */
 .side-nav a { box-shadow: inset 0 0 0 0 #BF2C37; }
-.side-nav a.active { box-shadow: inset 3px 0 0 #BF2C37; }
-@media (max-width: 768px) { .side-nav a.active { box-shadow: inset 0 3px 0 #BF2C37; } }
 .side-nav .px-img { transition: transform 200ms var(--ease-out), opacity 150ms ease; }
 .side-nav a.active .px-img { transform: translateY(-2px); }
 /* pages arrive with a short fade and rise; nothing plays on first load */
@@ -389,11 +386,11 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 .layers-panel .tool:nth-child(1) { --i: 3; } .layers-panel .tool:nth-child(2) { --i: 2; } .layers-panel .tool:nth-child(3) { --i: 1; } .layers-panel .tool:nth-child(4) { --i: 0; }
 @keyframes arrive-x { from { opacity: 0; translate: 10px 0; scale: .9; } }
 /* route preview: grows from the marker (individual `scale`, so it never fights the JS-set transform); Flash/camera row unfolds */
-.route-preview { animation: pop-in var(--t-pop-in) var(--ease-out) both; transform-origin: 50% 100%; }
+.route-preview { animation: pop-in var(--t-pop-in) var(--ease-out) both; transform-origin: 50% 100%; } /* scale-in stays CSS: the JS-set transform positions the card, so Motion only fades it out */
 @keyframes pop-in { from { opacity: 0; scale: .95; } }
 .preview-extra { animation: arrive 180ms var(--ease-out) both; }
 /* popovers and menus: 0.95 scale + 4px drift from their trigger */
-.grade-pop { transform-origin: top left; animation: pop-down var(--t-pop-in) var(--ease-out) both; }
+.grade-pop { transform-origin: top left; }
 @keyframes pop-down { from { opacity: 0; translate: 0 -4px; scale: .95; } }
 .grade-pop .cols > * { animation: arrive 180ms var(--ease-out) both; }
 .grade-pop .cols > *:nth-child(-n+6) { animation-delay: calc(var(--n, 0) * 30ms); }
@@ -427,8 +424,7 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 .main-col { min-height: 0; } /* without this the column grows past the screen and .content never scrolls */
 .swipe-wrap { position: relative; overflow: hidden; border-top: 1px solid var(--color-border, #eee); }
 .swipe-wrap .list-row { border-top: 0; background: var(--color-background-card, var(--color-background-body)); }
-.swipe-front { touch-action: pan-y; transition: transform 220ms var(--ease-out); will-change: transform; }
-.swipe-front.dragging { transition: none; }
+.swipe-front { touch-action: pan-y; }
 .swipe-bg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; background: var(--accent, #BF2C37); color: #fff; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; transition: background-color 150ms ease; }
 .swipe-wrap.flash .swipe-bg { background: #fdd835; color: #1b1d21; }
 .swipe-wrap.flash .swipe-bg .px { animation: snap 220ms var(--ease-out); }
@@ -440,3 +436,27 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 /* Log Send -> Send it: the label cross-fades with a small rise and blur (remounted by key) */
 .swap-text { display: inline-block; animation: swap-in 200ms var(--ease-out) both; }
 @keyframes swap-in { from { opacity: 0; translate: 0 8px; filter: blur(2px); } }
+
+/* sliding marker for the active tab (Motion layoutId moves it between tabs) */
+.side-nav a { position: relative; box-shadow: none; }
+.nav-marker { position: absolute; background: #BF2C37; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; }
+@media (max-width: 768px) { .nav-marker { left: 10px; right: 10px; top: 0; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; } }
+
+/* ---------- map: centred Bouldering | Rope switch floating over the map, count below, tools at the right ---------- */
+.map-topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; display: block; padding: 0; pointer-events: none; }
+.map-topbar > * { pointer-events: auto; }
+.map-topbar .discipline-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 56px 0; pointer-events: none; }
+.map-topbar .discipline-bar > * { pointer-events: auto; }
+.map-topbar .seg.disc { width: min(260px, 100%); background: var(--color-background-card, #fff); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+.map-topbar .count { background: var(--color-background-card, #fff); opacity: 1; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; box-shadow: 0 1px 6px rgba(0, 0, 0, .2); }
+.map-tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.map-tools .layers { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+.map-tools .layers-panel { flex-direction: column; align-items: flex-end; }
+.map-topbar > .clear-filters, .map-topbar > button { position: absolute; left: 10px; top: 10px; }
+.map-page .route-list-view { padding-top: 96px; }
+/* the unfolding icon drawer */
+.seg.disc { position: relative; z-index: 5; }
+.seg.disc button { display: flex; flex-direction: column; justify-content: flex-start; gap: 0; }
+.dt-icon { display: block; height: 0; overflow: hidden; transition: height 350ms var(--ease-out); }
+.dt-icon img { display: block; margin: 6px auto 4px; width: auto; height: 40px; image-rendering: pixelated; }
+.seg.disc.open .dt-icon { height: 50px; }

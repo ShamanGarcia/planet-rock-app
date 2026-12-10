@@ -1,15 +1,30 @@
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { HOLD_COLORS, HOLD_COLOR_HEX, HOLD_COLOR_TEXT, gradeScaleLabel } from "@legacy/data/constants.js";
 import type { Discipline } from "./filters";
 
 // Small shared controls, styled in app.css (the same chip/segment look as the legacy app).
 
+import rockIcon from "./icons/rock.svg";
+import rockStackIcon from "./icons/rock-stack.png";
+
+const DISC_ICON: Record<Discipline, string> = { boulder: rockIcon, rope: rockStackIcon };
+
+// Bouldering | Rope switch. Each button hides its 8-bit icon in a drawer; a click unfolds both for a moment, then folds them back (same as the old site).
 export function DisciplineToggle({ value, onChange, centered }: { value: Discipline; onChange: (d: Discipline) => void; centered?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const timer = useRef<number>(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const pick = (d: Discipline) => {
+    onChange(d);
+    setOpen(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(false), 1100);
+  };
   return (
-    <div className={`seg disc ${centered ? "centered" : ""}`} role="group" aria-label="Climbing type">
+    <div className={`seg disc ${centered ? "centered" : ""} ${open ? "open" : ""}`} role="group" aria-label="Climbing type">
       {(["boulder", "rope"] as Discipline[]).map((d) => (
-        <button key={d} type="button" className={d === value ? "active" : ""} aria-pressed={d === value} onClick={() => onChange(d)}>
-          {d === "boulder" ? "BOULDERING" : "ROPE"}
+        <button key={d} type="button" className={d === value ? "active" : ""} aria-pressed={d === value} onClick={() => pick(d)}>
+          <span>{d === "boulder" ? "BOULDERING" : "ROPE"}</span>
+          <span className="dt-icon"><img src={DISC_ICON[d]} alt="" width={40} height={40} /></span>
         </button>
       ))}
     </div>
@@ -70,8 +85,11 @@ export function GradePick({ discipline, value, onChange, none, placeholder, titl
       <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={title} onClick={() => setOpen(!open)}>
         {value == null ? (none ?? placeholder ?? "Select") : gradeScaleLabel(value, discipline)}
       </button>
+      <AnimatePresence>
       {open && (
-        <div className="grade-pop" role="dialog" aria-label={title}>
+        <motion.div key="pop" className="grade-pop" role="dialog" aria-label={title}
+          initial={{ opacity: 0, y: -4, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.16, ease: [0.32, 0.72, 0, 1] } }}
+          exit={{ opacity: 0, y: -4, scale: 0.95, transition: { duration: 0.12, ease: [0.32, 0.72, 0, 1] } }}>
           <h4>{title}</h4>
           <div className="cols">
             {none !== undefined && <button type="button" className={`wide ${value == null ? "sel" : ""}`} onClick={() => pick(null)}>{none}</button>}
@@ -79,8 +97,9 @@ export function GradePick({ discipline, value, onChange, none, placeholder, titl
               <button key={g} type="button" className={`${value === g ? "sel" : ""} ${g === max && (max + 1) % 2 === 1 ? "wide" : ""}`} onClick={() => pick(g)}>{gradeScaleLabel(g, discipline)}</button>
             ))}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }
