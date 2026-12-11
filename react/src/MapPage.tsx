@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Xmark, Camera } from "iconoir-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -58,6 +58,8 @@ export function MapPage() {
   const { gymId, user } = useSession();
   const { routeId: focusId } = useParams();
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const [discipline, setDisciplineState] = useState<Discipline>(() => (localStorage.getItem(DISC_KEY) === "rope" ? "rope" : "boulder"));
   const [zoomed, setZoomed] = useState<string | null>(null);
@@ -74,7 +76,13 @@ export function MapPage() {
   const [newId, setNewId] = useState<string | null>(null); // yellow-ringed until any marker is tapped
   const [litId, setLitId] = useState<string | null>(null); // Random Climb's flashing marker
   const [randomRunning, setRandomRunning] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false); // the "more options" popup
+  useEffect(() => { // a tap anywhere outside the popup closes it
+    if (!layersOpen) return;
+    const off = (e: PointerEvent) => { const t = e.target as Element; if (!menuRef.current?.contains(t) && !t.closest(".map-menu-btn")) setLayersOpen(false); };
+    document.addEventListener("pointerdown", off);
+    return () => document.removeEventListener("pointerdown", off);
+  }, [layersOpen]);
   const [newsOpen, setNewsOpen] = useState(false);
   const [, setNewsTick] = useState(0);
   const admin = useAdmin();
@@ -470,6 +478,7 @@ export function MapPage() {
   const H = heightFor(discipline);
   const dim = (id: string | null) => (zoomed && id !== zoomed ? "dimmed" : "");
   const filtered = filtersActive(filters, discipline);
+  const switchView = (v: "map" | "list") => { setViewMode(v); setPlacing(false); setSelectedId(null); setLayersOpen(false); };
   const hint = moving ? "Press and drag a route to reposition it — long-press on mobile"
     : placing ? "Tap the wall where the route starts to place it"
     : heat ? (heat === "completed" ? "Color shows total completions · pale = fewest, dark = most" : "Color shows difficulty · pale = easiest, dark = hardest") : "";
@@ -481,24 +490,28 @@ export function MapPage() {
           <DisciplineToggle value={discipline} onChange={setDiscipline} />
           <span className="count">{routesQ.isLoading ? "Loading…" : routesQ.isError ? "Couldn't load routes" : `${matching.length} routes`}</span>
         </div>
-        <div className="map-tools">
-          <button type="button" className={`tool ${viewMode === "list" ? "active" : ""}`} aria-pressed={viewMode === "list"} aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"} title={viewMode === "map" ? "List view" : "Map view"} onClick={() => { setViewMode(viewMode === "map" ? "list" : "map"); setPlacing(false); setSelectedId(null); }}><Px name={viewMode === "list" ? "mapPin" : "list"} /></button>
-          <div className="layers">
-            <AnimatePresence>{layersOpen && (
-              <motion.div key="panel" className="layers-panel" exit={{ opacity: 0, x: 8, transition: { duration: 0.12, ease: EASE_OUT } }}>
-                <button type="button" className={`tool ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" title="Filters" onClick={() => setFilterOpen(true)}><Px name="filter" /></button>
-                <button type="button" className={`tool ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" title="Completed climbs" onClick={() => setHeat(heat === "completed" ? null : "completed")}><Px name="check" /></button>
-                <button type="button" className={`tool ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" title="Difficulty" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}><Px name="thermo" /></button>
-                <button type="button" className="tool rainbow" aria-label="Random climb" title="Random climb" disabled={randomRunning} onClick={randomClimb}><Px name="dice" /></button>
-              </motion.div>
-            )}</AnimatePresence>
-            <button type="button" className={`tool ${layersOpen ? "active" : ""}`} aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(!layersOpen)}><Px name="layer" /></button>
-          </div>
-          <AnimatePresence>{unreadNews(user.id) > 0 && (
-            <motion.button key="news" type="button" className="tool" aria-label="News" title="News" onClick={() => setNewsOpen(true)}
-              initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.18 } }}><Px name="news" /><span className="badge-dot">{unreadNews(user.id)}</span></motion.button>
-          )}</AnimatePresence>
-        </div>
+        <button type="button" className={`tool map-menu-btn ${layersOpen || filtered || heat ? "active" : ""}`} aria-expanded={layersOpen} aria-haspopup="true" aria-label="More options" title="More options" onClick={() => setLayersOpen(!layersOpen)}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          {unreadNews(user.id) > 0 && <span className="badge-dot">{unreadNews(user.id)}</span>}
+        </button>
+        <AnimatePresence>{layersOpen && (
+          <motion.div key="menu" className="map-menu" ref={menuRef} role="menu"
+            initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.18, ease: EASE_OUT } }}
+            exit={{ opacity: 0, y: -4, transition: { duration: 0.12, ease: EASE_OUT } }}>
+            <div className="seg view-seg" role="group" aria-label="View">
+              <button type="button" className={viewMode === "list" ? "active" : ""} aria-pressed={viewMode === "list"} onClick={() => switchView("list")}><Px name="list" size={16} /><span>List</span></button>
+              <button type="button" className={viewMode === "map" ? "active" : ""} aria-pressed={viewMode === "map"} onClick={() => switchView("map")}><Px name="mapPin" size={16} /><span>Map</span></button>
+            </div>
+            <div className="menu-heat">
+              <button type="button" className={`tool ${filtered ? "active" : ""}`} aria-pressed={filtered} aria-label="Filters" title="Filters" onClick={() => { setLayersOpen(false); setFilterOpen(true); }}><Px name="filter" /></button>
+              <button type="button" className={`tool ${heat === "completed" ? "active" : ""}`} aria-pressed={heat === "completed"} aria-label="Completed-climbs heatmap" title="Completed climbs" onClick={() => setHeat(heat === "completed" ? null : "completed")}><Px name="check" /></button>
+              <button type="button" className={`tool ${heat === "difficulty" ? "active" : ""}`} aria-pressed={heat === "difficulty"} aria-label="Difficulty heatmap" title="Difficulty" onClick={() => setHeat(heat === "difficulty" ? null : "difficulty")}><Px name="thermo" /></button>
+            </div>
+            <button type="button" className="menu-btn" disabled={randomRunning || viewMode === "list"} onClick={() => { setLayersOpen(false); randomClimb(); }}><Px name="dice" size={18} /><span>Random Climb</span></button>
+            <button type="button" className="menu-btn" onClick={() => navigate("/gym-stats")}><Px name="layer" size={18} /><span>Gym Stats</span></button>
+            <button type="button" className="menu-btn" onClick={() => { setLayersOpen(false); setNewsOpen(true); }}><Px name="news" size={18} /><span>News</span>{unreadNews(user.id) > 0 && <span className="badge-dot">{unreadNews(user.id)}</span>}</button>
+          </motion.div>
+        )}</AnimatePresence>
       </div>
 
       <div

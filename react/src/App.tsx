@@ -14,6 +14,7 @@ import { LogPage } from "./LogPage";
 import { ProfilePage } from "./ProfilePage";
 import { Px } from "./Px";
 import { Avatar, Dropdown } from "./ui";
+import { GymStatsPage } from "./GymStatsPage";
 import { AdminPage, AdminUserLog } from "./AdminPage";
 import { useAdmin } from "./admin";
 import { AnimatePresence, motion } from "motion/react";
@@ -122,7 +123,7 @@ function GymPicker() {
 }
 
 // Moving between the main tabs slides the old page out and the new one in, toward the side the tab sits on (nothing plays on first load).
-const TABS = ["map", "log", "reel", "friends", "profile", "admin"];
+const TABS = ["map", "gym-stats", "log", "reel", "friends", "profile", "admin"];
 const PAGE = {
   enter: (d: number) => ({ opacity: 0, x: d * 28 }),
   show: { opacity: 1, x: 0, transition: { duration: 0.24, ease: [0.32, 0.72, 0, 1] as const } },
@@ -138,6 +139,7 @@ function AnimatedRoutes() {
       <motion.div key={tab} className="route-wrap" custom={last.current.dir} variants={PAGE} initial="enter" animate="show" exit="leave">
         <Routes location={location}>
           <Route path="/map/:routeId?" element={<MapPage />} />
+          <Route path="/gym-stats" element={<GymStatsPage />} />
           <Route path="/log" element={<LogPage />} />
           <Route path="/stats" element={<Navigate to="/log" replace />} />
           <Route path="/profile" element={<ProfilePage />} />

@@ -69,7 +69,7 @@ function usePopover(onClose?: () => void) {
 }
 
 // ---------- Dropdown ----------
-export interface Option { value: string; label: string }
+export interface Option { value: string; label: string; swatch?: { bg: string; fg: string } } // swatch: draw this choice in its own colors
 
 export function Dropdown({ title, value, options, onChange, none, placeholder, className }: {
   title: string; value: string; options: Option[]; onChange: (v: string) => void;
@@ -80,7 +80,7 @@ export function Dropdown({ title, value, options, onChange, none, placeholder, c
   const pick = (v: string) => { onChange(v); close(); };
   return (
     <div className={`grade-pick ${className || ""}`} ref={box}>
-      <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={title} onClick={toggle}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={title} onClick={toggle} style={current?.swatch && { background: current.swatch.bg, color: current.swatch.fg }}>
         {current ? current.label : value === "" ? (placeholder ?? none ?? title) : title}
       </button>
       {panel(
@@ -90,7 +90,7 @@ export function Dropdown({ title, value, options, onChange, none, placeholder, c
               {none !== undefined && <button type="button" className={`wide ${value === "" && !placeholder ? "sel" : ""}`} style={{ ["--n" as string]: 0 }} onClick={() => pick("")}>{none}</button>}
               {options.map((o, i) => (
                 <button key={o.value} type="button" className={`${value === o.value ? "sel" : ""} ${options.length > 1 && i === options.length - 1 && options.length % 2 === 1 ? "wide" : ""}`}
-                  style={{ ["--n" as string]: Math.min(i + 1, 10) }} onClick={() => pick(o.value)}>{o.label}</button>
+                  style={{ ["--n" as string]: Math.min(i + 1, 10), ...(o.swatch && { background: o.swatch.bg, color: o.swatch.fg }) }} onClick={() => pick(o.value)}>{o.label}</button>
               ))}
             </div>
           </motion.div>

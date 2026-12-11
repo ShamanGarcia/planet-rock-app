@@ -650,7 +650,6 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 .swipe-front .list-row { background: transparent; }
 .swipe-bg { z-index: 0; background: #2e9e5b; color: #fff; }
 .swipe-wrap.flash .swipe-bg { background: #fdd835; color: #1b1d21; }
-.map-page .route-list-view { padding-right: 60px; }
 .list-box { box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
 .list-tile { transition: transform 150ms ease, background-color 150ms ease; }
 .list-tile:hover { background: rgba(128, 128, 128, .08); }
@@ -661,3 +660,19 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 .list-row .grade-pick > button { background: transparent; border-color: transparent; font-weight: 700; padding: 0 6px; }
 .list-row .grade-pick > button:hover { border-color: var(--color-border); }
 .list-row:hover { background: rgba(128, 128, 128, .08); }
+
+/* round 6: OG-style "more options" popup in line with the Bouldering | Rope switch */
+.map-topbar > .map-menu-btn { left: auto; right: 10px; top: 10px; background: #fff; color: #1b1d21; border-color: #d9dbe0; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+.map-topbar > .map-menu-btn.active { background: #1b1d21; color: #fff; }
+.map-menu { position: absolute; right: 10px; top: 54px; width: 210px; display: flex; flex-direction: column; gap: 10px; padding: 10px; z-index: 40; pointer-events: auto; transform-origin: top right;
+  background: var(--color-background-card, #fff); border: 1px solid var(--color-border, #ccc); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
+.map-menu .view-seg { display: flex; width: 100%; }
+.map-menu .view-seg button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.menu-heat { display: flex; gap: 8px; justify-content: center; }
+.menu-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--color-border, #ccc); background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.menu-btn:hover { background: rgba(128, 128, 128, .14); }
+.menu-btn:disabled { opacity: .45; cursor: default; }
+.menu-btn .badge-dot { position: static; }
+.gs-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gs-section { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+html, body, .route-wrap { overscroll-behavior: none; }

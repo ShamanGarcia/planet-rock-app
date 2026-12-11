@@ -110,6 +110,7 @@ export const api = {
   stats: (userId: string, adminPassword?: string) => request<UserStats>("GET", `/api/users/${userId}/stats${adminPassword ? `?adminPassword=${encodeURIComponent(adminPassword)}` : ""}`),
   logSend: (routeId: string, flash: boolean, project = false) => request<{ entry: { id: string } }>("POST", `/api/routes/${routeId}/log`, { flash, project }),
   estimate: (routeId: string, grade: number) => request("POST", `/api/routes/${routeId}/estimate`, { grade }),
+  routeHistory: (gymId: string) => request<(Route & { tagNames?: string[] })[]>("GET", `/api/gyms/${gymId}/route-history`),
   tags: () => request<Tag[]>("GET", "/api/tags"),
   addTag: (routeId: string, name: string) => request("POST", `/api/routes/${routeId}/tags`, { name }),
   updateRoute: (id: string, patch: Record<string, unknown>) => request<Route>("PATCH", `/api/routes/${id}`, patch),
